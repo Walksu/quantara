@@ -334,77 +334,83 @@ export async function recallNicheArxivTracks(issueDate: string): Promise<Recalle
   const validPrefixes = recentArxivMonthPrefixes(issueDate);
   const signals: RecalledSignal[] = [];
 
-  for (let i = 0; i < NICHE_ARXIV_TRACKS.length; i += 2) {
-    const pair = NICHE_ARXIV_TRACKS.slice(i, i + 2);
-    await Promise.all(
-      pair.map(async (track) => {
+  for (let i = 0; i < NICHE_ARXIV_TRACKS.length; i += 1) {
+    const track = NICHE_ARXIV_TRACKS[i]!;
+    if (i > 0) await new Promise((r) => setTimeout(r, 550));
+    try {
+      const q = `(${ARXIV_CAT_SCOPE} AND ${track.terms})`;
+      const url = `https://export.arxiv.org/api/query?search_query=${encodeURIComponent(q)}&sortBy=submittedDate&sortOrder=descending&max_results=15`;
+      let resText: string | null = null;
+      for (let attempt = 0; attempt < 2; attempt += 1) {
         try {
-          const q = `(${ARXIV_CAT_SCOPE} AND ${track.terms})`;
-          const url = `https://export.arxiv.org/api/query?search_query=${encodeURIComponent(q)}&sortBy=submittedDate&sortOrder=descending&max_results=15`;
           const res = await guardedFetch(url, {
             headers: { "user-agent": "Quantara-Frontier/2.0 (mailto:research@quantara.cn)" },
-            timeoutMs: 12_000,
+            timeoutMs: 15_000,
           });
-          if (res.status !== 200) return;
-
-          const entries = res.text().match(/<entry>[\s\S]*?<\/entry>/gi) ?? [];
-          for (const entry of entries) {
-            const rawId = extractXmlTag(entry, "id");
-            const arxivId = /(\d{4}\.\d{4,5})/.exec(rawId)?.[1] ?? null;
-            if (!arxivId) continue;
-
-            const yymm = arxivId.slice(0, 4);
-            if (validPrefixes.size > 0 && !validPrefixes.has(yymm)) continue;
-
-            const title = extractXmlTag(entry, "title");
-            if (!title) continue;
-            const abstract = extractXmlTag(entry, "summary") || undefined;
-            const publishedRaw = extractXmlTag(entry, "published");
-            const publishedAt = publishedRaw ? new Date(publishedRaw) : null;
-
-            const catMatch = /<arxiv:primary_category[^>]*term="([^"]+)"/i.exec(entry);
-            const primaryCategory = catMatch?.[1] ?? undefined;
-
-            const authorList: string[] = [];
-            for (const m of entry.matchAll(/<author>[\s\S]*?<name>([\s\S]*?)<\/name>[\s\S]*?<\/author>/gi)) {
-              const name = m[1]?.replace(/\s+/g, " ").trim();
-              if (name && authorList.length < 10) authorList.push(decodeXmlEntities(name));
-            }
-            const authorsStr = authorList.join(", ");
-
-            const affList: string[] = [];
-            for (const m of entry.matchAll(/<arxiv:affiliation[^>]*>([\s\S]*?)<\/arxiv:affiliation>/gi)) {
-              const a = m[1]?.replace(/\s+/g, " ").trim();
-              if (a) affList.push(decodeXmlEntities(a));
-            }
-            const rawAff = affList.length > 0 ? [...new Set(affList)].slice(0, 5).join(", ") : "";
-            const labDet = rawAff ? detectLabTier(rawAff) : { isTopLab: false, labTier: 0 as const, matchedLabs: [] };
-
-            signals.push(
-              makeBaseSignal({
-                arxivId,
-                title,
-                authors: authorsStr,
-                affiliations: rawAff && !isAffiliationAuthorDuplicate(rawAff, authorsStr) ? rawAff : undefined,
-                abstract,
-                primaryCategory,
-                publishedAt: publishedAt && Number.isFinite(publishedAt.getTime()) ? publishedAt : null,
-                pdfUrl: `https://arxiv.org/pdf/${arxivId}`,
-                sourceTag: `arxiv-track:${track.topicId}`,
-                topicHints: [track.topicId],
-                isTopLab: labDet.isTopLab,
-                matchedLabs: labDet.matchedLabs,
-              }),
-            );
+          if (res.status === 200) {
+            resText = res.text();
+            break;
           }
+          if (attempt === 0) await new Promise((r) => setTimeout(r, 1000));
         } catch (err) {
-          console.warn(`[frontier-v2] arxiv-track:${track.topicId} failed:`, err);
+          if (attempt === 1) throw err;
+          await new Promise((r) => setTimeout(r, 1000));
         }
-      }),
-    );
+      }
+      if (!resText) continue;
 
-    if (i + 2 < NICHE_ARXIV_TRACKS.length) {
-      await new Promise((r) => setTimeout(r, 350));
+      const entries = resText.match(/<entry>[\s\S]*?<\/entry>/gi) ?? [];
+      for (const entry of entries) {
+        const rawId = extractXmlTag(entry, "id");
+        const arxivId = /(\d{4}\.\d{4,5})/.exec(rawId)?.[1] ?? null;
+        if (!arxivId) continue;
+
+        const yymm = arxivId.slice(0, 4);
+        if (validPrefixes.size > 0 && !validPrefixes.has(yymm)) continue;
+
+        const title = extractXmlTag(entry, "title");
+        if (!title) continue;
+        const abstract = extractXmlTag(entry, "summary") || undefined;
+        const publishedRaw = extractXmlTag(entry, "published");
+        const publishedAt = publishedRaw ? new Date(publishedRaw) : null;
+
+        const catMatch = /<arxiv:primary_category[^>]*term="([^"]+)"/i.exec(entry);
+        const primaryCategory = catMatch?.[1] ?? undefined;
+
+        const authorList: string[] = [];
+        for (const m of entry.matchAll(/<author>[\s\S]*?<name>([\s\S]*?)<\/name>[\s\S]*?<\/author>/gi)) {
+          const name = m[1]?.replace(/\s+/g, " ").trim();
+          if (name && authorList.length < 10) authorList.push(decodeXmlEntities(name));
+        }
+        const authorsStr = authorList.join(", ");
+
+        const affList: string[] = [];
+        for (const m of entry.matchAll(/<arxiv:affiliation[^>]*>([\s\S]*?)<\/arxiv:affiliation>/gi)) {
+          const a = m[1]?.replace(/\s+/g, " ").trim();
+          if (a) affList.push(decodeXmlEntities(a));
+        }
+        const rawAff = affList.length > 0 ? [...new Set(affList)].slice(0, 5).join(", ") : "";
+        const labDet = rawAff ? detectLabTier(rawAff) : { isTopLab: false, labTier: 0 as const, matchedLabs: [] };
+
+        signals.push(
+          makeBaseSignal({
+            arxivId,
+            title,
+            authors: authorsStr,
+            affiliations: rawAff && !isAffiliationAuthorDuplicate(rawAff, authorsStr) ? rawAff : undefined,
+            abstract,
+            primaryCategory,
+            publishedAt: publishedAt && Number.isFinite(publishedAt.getTime()) ? publishedAt : null,
+            pdfUrl: `https://arxiv.org/pdf/${arxivId}`,
+            sourceTag: `arxiv-track:${track.topicId}`,
+            topicHints: [track.topicId],
+            isTopLab: labDet.isTopLab,
+            matchedLabs: labDet.matchedLabs,
+          }),
+        );
+      }
+    } catch (err) {
+      console.warn(`[frontier-v2] arxiv-track:${track.topicId} failed:`, err);
     }
   }
 

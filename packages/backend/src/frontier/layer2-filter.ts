@@ -25,7 +25,7 @@ const ALLOWED_ARXIV_CATEGORIES = new Set([
 const NARROW_NOISE_PATTERNS: Array<{ label: string; re: RegExp }> = [
   { label: "off_topic_watermark", re: /\b(watermark(?:ing|s)?|multi-bit\s+watermark|invisible\s+watermark)\b/i },
   { label: "off_topic_vfx_matting", re: /\b(triangulation\s+matting|talking\s+head|streaming\s+avatar|video\s+reshooting|inverse\s+vfx|quanta\s+video|color-key)\b/i },
-  { label: "off_topic_narrow_speech", re: /\b(uzbek\s+speech|audio\s+deepfake|text\s+simplification\s+evaluation|archaeo-ner)\b/i },
+  { label: "off_topic_narrow_speech", re: /\b(uzbek\s+speech|audio\s+deepfake|text\s+simplification\s+evaluation|archaeo-ner|bilstm)\b/i },
 ];
 
 const SURVEY_TITLE_RE = /\b(a\s+survey|comprehensive\s+survey|systematic\s+review|literature\s+review|state\s+of\s+the\s+art\s+survey|survey\s+on|survey\s+of)\b/i;

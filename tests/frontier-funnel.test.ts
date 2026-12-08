@@ -501,4 +501,20 @@ test("lab matchers, flagship model title fallback, and XML/URL/footnote affiliat
     isUsefulAffiliation("Website Dataset Code", "Alice"),
     null,
   );
+  assert.equal(
+    isUsefulAffiliation(
+      "Salesforce AI ResearchCode: github.com/Salesforce/BLIP3D Models & data: huggingface.co/Salesforce/BLIP3D",
+      "Alice",
+    ),
+    "Salesforce AI Research",
+  );
+  assert.equal(
+    evaluateDeterministicRule({
+      title: "Structured Pruning of BiLSTM Sentiment Classifiers",
+      abstract: null,
+      primaryCategory: "cs.CL",
+      sourceTags: ["hf_daily"],
+    }).reason,
+    "off_topic_narrow_speech",
+  );
 });

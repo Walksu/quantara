@@ -50,9 +50,9 @@ export function isUsefulAffiliation(raw: string | null | undefined, authors: str
   }
   const cleaned = cleanText(src)
     .replace(/https?:\/\/\S+/gi, "")
-    .replace(/\b[a-z0-9.-]+\.(?:github\.io|edu|ai|org|dev|io)(?:\/\S*)?/gi, "")
+    .replace(/(?:(?:(?<=[^A-Za-z])|(?<=[a-z])(?=[A-Z]))Code\s*:|Models\s*(?:&|and)\s*data\s*:|&\s*data\s*:|(?:Open-source\s+Model|Project\s+Page|Website|Dataset|Interactive\s+viewer|Data\s+and\s+code|Try\s+it)\s*[:;]?)\s*.*$/i, "")
+    .replace(/\b(?:github\.com|huggingface\.co|[a-z0-9.-]+\.(?:github\.io|edu|ai|org|dev|io))(?:\/\S*)?/gi, "")
     .replace(/\*?\s*Part\s+of\s+work\s+done\b.*$/i, "")
-    .replace(/(?:Open-source\s+Model|Project\s+Page|Website|Dataset|Interactive\s+viewer|Data\s+and\s+code|Try\s+it)\s*[:;]?.*$/i, "")
     .replace(/\b(?:ORCID\s*[:：]?\s*)?\d{4}-\d{4}-\d{4}-\d{3}[0-9X]\b/gi, "")
     .replace(/[†*‡§¶]*\s*Corresponding\s+author[s]?\.?/gi, "")
     .replace(/,\s*(?:[A-Z]{2}\s+)?\d{5,6}(?:-\d{4})?\b/g, "")
