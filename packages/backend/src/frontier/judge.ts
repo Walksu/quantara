@@ -82,15 +82,56 @@ export function normalizeTopicId(raw: string): string {
   return fuzzy?.id ?? "agents";
 }
 
-export function normalizeReadingListIds(raw: string[]): string[] {
+const READING_LIST_ALIASES: Array<{ id: string; aliases: string[] }> = [
+  {
+    id: "harness-engineering",
+    aliases: ["harness-engineering", "harness engineering paper collection", "harness engineering", "agent harness", "harness"],
+  },
+  {
+    id: "self-improving-agents",
+    aliases: ["self-improving-agents", "self-improving agents", "self improving agents", "self-improving", "self-evolving"],
+  },
+  {
+    id: "hacker-papers",
+    aliases: ["hacker-papers", "hacker papers", "hacker"],
+  },
+];
+
+export function normalizeReadingListIds(
+  raw: string[],
+  fallbackContext?: { title?: string | null; abstract?: string | null },
+): string[] {
   const out: string[] = [];
+  const pushUnique = (id: string) => {
+    if (!out.includes(id)) out.push(id);
+  };
+
   for (const item of raw) {
     const clean = item.trim().toLowerCase();
+    if (!clean) continue;
+    const aliasMatch = READING_LIST_ALIASES.find((entry) =>
+      entry.aliases.some((alias) => clean === alias || clean.includes(alias)),
+    );
+    if (aliasMatch) {
+      pushUnique(aliasMatch.id);
+      continue;
+    }
     const matched = FRONTIER_READING_LISTS.find(
       (r) => clean === r.id || clean.includes(r.labelEn.toLowerCase()) || clean.includes(r.id),
     );
-    if (matched && !out.includes(matched.id)) out.push(matched.id);
+    if (matched) pushUnique(matched.id);
   }
+
+  if (fallbackContext) {
+    const hay = `${fallbackContext.title ?? ""}\n${fallbackContext.abstract ?? ""}`;
+    if (/\b(?:agent|coding|evaluation|robotic)\s+harness(?:es)?\b|\bharness\s+engineering\b/i.test(hay)) {
+      pushUnique("harness-engineering");
+    }
+    if (/\bself[- ]improv(?:ing|ement)\b|\bself[- ]evolv(?:ing|ution)\b|\brecursive\s+self[- ]improvement\b/i.test(hay)) {
+      pushUnique("self-improving-agents");
+    }
+  }
+
   return out.slice(0, 2);
 }
 
@@ -180,7 +221,10 @@ Rules:
   * ONLY when the paper's PRIMARY contribution is introducing a NEW benchmark, dataset, leaderboard, or evaluation protocol -> "evaluation". If a paper proposes a new model/method and merely evaluates it on benchmarks, route by its method/domain (vision/3D/speech -> "multimodal", alignment/unlearning/subliminal traits -> "safety", etc.).
   * ONLY general task planning, tool-use orchestration, OS/browser interaction, or multi-agent collaboration frameworks not covered above -> "agents"
 ${topicsList}
-- Classify "reading_lists" (0-2 items) from: "Harness Engineering", "Self-Improving Agents", "Hacker Papers".
+- Classify "reading_lists" (0-2 slug IDs from below; only assign when strongly aligned, return [] if none fit):
+  * "harness-engineering": Agent runtime/sandbox architecture, tool orchestration, context engineering, long-horizon task scaffolding, coding/evaluation/robotic harnesses, multi-agent coordination infrastructure.
+  * "self-improving-agents": Agents that self-evolve from past trajectories/experience, reflection/self-correction loops, self-updating memory, automated skill synthesis, or online self-improvement.
+  * "hacker-papers": Hardcore systems/CUDA/kernel/inference optimization, ultra-lightweight high-leverage engineering tricks, contrarian empirical insights, or practical drop-in open-source hacker tools.
 
 Return valid JSON matching this schema (replace <bool> with true or false):
 {
@@ -400,6 +444,7 @@ export async function runStage3And4(issueDate: string): Promise<Stage3And4Result
         topicId = normalizeTopicId(out.topic);
         readingListIds = normalizeReadingListIds(
           out.reading_lists.length > 0 ? out.reading_lists : (c.reading_list_hints ?? []),
+          { title: c.title, abstract: c.abstract },
         );
         rubricScore = computeRubricScore(checks);
         ranJudge = true;
@@ -417,9 +462,17 @@ export async function runStage3And4(issueDate: string): Promise<Stage3And4Result
           is_narrow_vertical_cv_or_domain: { value: false, evidence: "Audit fallback" },
         };
         topicId = normalizeTopicId(c.topic_hints?.[0] || "agents");
-        readingListIds = normalizeReadingListIds(c.reading_list_hints ?? []);
+        readingListIds = normalizeReadingListIds(c.reading_list_hints ?? [], {
+          title: c.title,
+          abstract: c.abstract,
+        });
         rubricScore = computeRubricScore(checks);
       }
+    } else {
+      readingListIds = normalizeReadingListIds(readingListIds, {
+        title: c.title,
+        abstract: c.abstract,
+      });
     }
 
     refreshCandidateLabAndSignal(c);

@@ -9,6 +9,7 @@ import {
   computeRubricScore,
   computeTrackBonus,
   detectFastTrack,
+  normalizeReadingListIds,
 } from "../packages/backend/src/frontier/judge.ts";
 import { validatePaperSummary } from "../packages/backend/src/frontier/write-guard.ts";
 import { isEligibleL1Candidate } from "../packages/backend/src/frontier/layer1-recall.ts";
@@ -516,5 +517,30 @@ test("lab matchers, flagship model title fallback, and XML/URL/footnote affiliat
       sourceTags: ["hf_daily"],
     }).reason,
     "off_topic_narrow_speech",
+  );
+});
+
+test("normalizeReadingListIds resolves LLM labels, slug IDs, and harness/self-improving keyword fallbacks", () => {
+  assert.deepEqual(
+    normalizeReadingListIds(["Harness Engineering", "Self-Improving Agents"]),
+    ["harness-engineering", "self-improving-agents"],
+  );
+  assert.deepEqual(
+    normalizeReadingListIds(["harness-engineering", "Hacker Papers"]),
+    ["harness-engineering", "hacker-papers"],
+  );
+  assert.deepEqual(
+    normalizeReadingListIds([], {
+      title: "Freehand: The Bitter Lesson Comes to Agent Harnesses",
+      abstract: "A runtime scaffolding for long-horizon tasks.",
+    }),
+    ["harness-engineering"],
+  );
+  assert.deepEqual(
+    normalizeReadingListIds([], {
+      title: "Simplicity is Enough: Self-Improving Agents via Trajectory Reflection",
+      abstract: "Online self-evolving policy synthesis.",
+    }),
+    ["self-improving-agents"],
   );
 });
