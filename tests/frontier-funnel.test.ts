@@ -391,3 +391,81 @@ test("escapeInvalidBackslashesInStrings rescues stray LaTeX escapes in JSON stri
   assert.ok(parsed.summary.includes("\\alpha"));
   assert.ok(parsed.summary.includes("line1\nline2 A"));
 });
+
+test("expanded medical blacklist, dair_ai weighting, channel normalization, old-id guard, and verify filters work cleanly", () => {
+  for (const title of [
+    "ADAPT: Low-Dose CT Denoising via Diffusion",
+    "PGR-CEUS: Contrast-Enhanced Ultrasound Video Segmentation",
+    "SurgReasoner: Surgical Workflow Planning",
+    "LiveCPR: Real-Time Cardiopulmonary Resuscitation Guidance",
+    "FinAl: Medical Vision-Language Pretraining for EHR",
+  ]) {
+    assert.equal(
+      evaluateDeterministicRule({ title, abstract: null, primaryCategory: "cs.CV", sourceTags: ["hf_daily"] }).reason,
+      "off_topic_medical",
+    );
+  }
+
+  // dair_ai gets +25; dual arxiv-track:* tags count as 1 channel (no bogus +30 co-occurrence)
+  const dairScore = computeSignalScore({
+    sourceTags: ["dair_ai"],
+    hfUpvotes: 0,
+    alphaxivScore: 0,
+    xMentions: 0,
+    xHandles: ["dair_ai"],
+    hasCode: false,
+    isTopLab: false,
+    githubStars: 0,
+  });
+  assert.equal(dairScore, 25);
+
+  const dupArxivTrack = computeSignalScore({
+    sourceTags: ["arxiv-track:code", "arxiv-track:safety"],
+    hfUpvotes: 0,
+    alphaxivScore: 0,
+    xMentions: 0,
+    hasCode: false,
+    isTopLab: false,
+    githubStars: 0,
+  });
+  assert.equal(dupArxivTrack, 0);
+
+  // Equal track_bonus for safety & multimodal
+  assert.equal(computeTrackBonus("safety", []), 10);
+  assert.equal(computeTrackBonus("multimodal", []), 10);
+
+  // Pre-2610 old arXiv IDs are blocked at L1 even if article discoveredAt is fresh
+  assert.equal(
+    isEligibleL1Candidate({
+      arxivId: "1807.03748",
+      title: "Implicit Semantic Recovery and Matching",
+      primaryCategory: "cs.CL",
+      publishedAt: new Date(),
+    }),
+    false,
+  );
+
+  // verify.ts post-filter removes self-contradictory numbers and missing-detail nitpicks
+  const noisyVerify = sanitizeFactCheckResult({
+    status: "flagged",
+    issues: [
+      {
+        claim: "在14个仓库中平均减少代码大小 58.8%",
+        problem: "在14个额外的仓库中，平均减少的代码大小是58.8%，而不是58.8%。",
+        quote_from_paper: "58.8%",
+      },
+      {
+        claim: "KACoBench 得分范围为 2.42 到 5.43",
+        problem: "得分范围与论文中提到的2.42到5.43不符。",
+        quote_from_paper: "2.42 to 5.43",
+      },
+      {
+        claim: "本文提出一种记忆检索架构并优于强基线。",
+        problem: "未明确指出哪些具体基线模型的名称。",
+        quote_from_paper: "...",
+      },
+    ],
+  });
+  assert.equal(noisyVerify.status, "passed");
+  assert.equal(noisyVerify.issues.length, 0);
+});

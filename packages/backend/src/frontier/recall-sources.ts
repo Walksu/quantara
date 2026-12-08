@@ -158,11 +158,19 @@ export async function recallTopInstitutionsOpenAlex(issueDate: string): Promise<
           const name = auth?.author?.display_name;
           if (name && authorList.length < 10) authorList.push(String(name));
           for (const inst of auth?.institutions ?? []) {
-            if (inst?.display_name) instNames.add(String(inst.display_name));
+            if (inst?.display_name) instNames.add(String(inst.display_name).trim());
           }
           for (const rawAff of auth?.raw_affiliation_strings ?? []) {
-            const det = detectLabTier(String(rawAff));
+            const cleanAff = String(rawAff)
+              .replace(/https?:\/\/\S+/gi, "")
+              .replace(/\b(?:ORCID\s*[:：]?\s*)?\d{4}-\d{4}-\d{4}-\d{3}[0-9X]\b/gi, "")
+              .replace(/\s+/g, " ")
+              .trim();
+            const det = detectLabTier(cleanAff);
             for (const m of det.matchedLabs) matchedLabs.add(m);
+            if ((auth?.institutions ?? []).length === 0 && cleanAff.length >= 4 && cleanAff.length <= 120) {
+              instNames.add(cleanAff);
+            }
           }
         }
         const authorsStr = authorList.join(", ");

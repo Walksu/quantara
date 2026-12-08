@@ -146,6 +146,7 @@ export default function AdminFrontierPage() {
 
   const switchStage = (nextStage: string) => {
     setTab(nextStage);
+    setSelectedTopic("all");
     if (nextStage === "scholars") return;
     const next = new URLSearchParams(searchParams);
     next.set("stage", nextStage);
@@ -382,13 +383,14 @@ export default function AdminFrontierPage() {
           {(() => {
             const topicCounts = new Map<string, number>();
             for (const c of data.candidates) {
-              const t = c.topic_id || c.topic_hints?.[0] || "unassigned";
+              const t = c.topic_id || "unassigned";
               topicCounts.set(t, (topicCounts.get(t) ?? 0) + 1);
             }
+            const unassignedCount = topicCounts.get("unassigned") ?? 0;
             const filteredCandidates =
               selectedTopic === "all"
                 ? data.candidates
-                : data.candidates.filter((c) => (c.topic_id || c.topic_hints?.[0] || "unassigned") === selectedTopic);
+                : data.candidates.filter((c) => (c.topic_id || "unassigned") === selectedTopic);
 
             return (
               <>
@@ -424,6 +426,19 @@ export default function AdminFrontierPage() {
                       </button>
                     );
                   })}
+                  {unassignedCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedTopic("unassigned")}
+                      className={`cursor-pointer rounded-md px-2.5 py-1 text-[11.5px] transition ${
+                        selectedTopic === "unassigned"
+                          ? "bg-accent font-medium text-white shadow-xs"
+                          : "border border-line bg-bg text-ink-3 hover:text-ink"
+                      }`}
+                    >
+                      未进 Stage 4 ({unassignedCount})
+                    </button>
+                  )}
                 </div>
                 {filteredCandidates.map((c) => {
             const edit = getEdit(c);

@@ -157,7 +157,7 @@ export async function getAdminFrontierOverview(opts: { issueDate?: string; stage
         AND c.tier_bucket = 'reserve'
         AND c.layer2_status = 'top_cut'
       ORDER BY c.final_score DESC, c.signal_score DESC
-      LIMIT 40
+      LIMIT 100
     `;
   } else if (stage === "approved") {
     candidates = await sql`

@@ -43,6 +43,10 @@ function cleanText(raw: string): string {
 function isUsefulAffiliation(raw: string | null | undefined, authors: string | null | undefined): string | null {
   const cleaned = cleanText(raw ?? "")
     .replace(/https?:\/\/\S+/gi, "")
+    .replace(/\b(?:ORCID\s*[:：]?\s*)?\d{4}-\d{4}-\d{4}-\d{3}[0-9X]\b/gi, "")
+    .replace(/[†*‡§¶]*\s*Corresponding\s+author[s]?\.?/gi, "")
+    .replace(/\bProject\s+Page\b/gi, "")
+    .replace(/,\s*(?:[A-Z]{2}\s+)?\d{5,6}(?:-\d{4})?\b/g, "")
     .replace(/\[\s*\]|\(\s*\)/g, "")
     .replace(/^(?:affiliations?|address|corresponding author)\s*:\s*/i, "")
     .replace(/^(?:[†*‡§¶\d,\s]+)+/, "")
@@ -198,12 +202,11 @@ function slicePlainTextSections(fullText: string, authors: string | null): {
   // Extract institution lines sitting between authors and Abstract
   const headerLines = preAbstract
     .split("\n")
-    .map((l) => l.trim())
+    .map((l) => isUsefulAffiliation(l.trim(), authors))
+    .filter((l): l is string => Boolean(l))
     .filter((l) =>
-      l.length > 3 &&
       l.length < 180 &&
-      /(university|institute|lab|research|ai|google|openai|anthropic|meta|microsoft|nvidia|alibaba|deepseek|berkeley|stanford|cmu|mit|tsinghua|peking|eth)/i.test(l) &&
-      !isAffiliationAuthorDuplicate(l, authors),
+      /(university|institute|lab|research|ai|google|openai|anthropic|meta|microsoft|nvidia|alibaba|deepseek|berkeley|stanford|cmu|mit|tsinghua|peking|eth)/i.test(l),
     );
   const affiliations = isUsefulAffiliation([...new Set(headerLines)].slice(0, 5).join("; "), authors);
 

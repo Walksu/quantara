@@ -4,9 +4,12 @@ import { chatJson, markReceiptsCompleted } from "../providers/llm.ts";
 import { modelFor } from "../editorial/models.ts";
 import { enrichFrontierPaperAssets, type ExtractedSections } from "./arxiv-text.ts";
 import { mapWithConcurrency } from "./concurrency.ts";
+import { computeSignalScore } from "./layer2-filter.ts";
 import {
+  detectLabTier,
   FRONTIER_READING_LISTS,
   FRONTIER_TOPICS,
+  FRONTIER_TOPIC_MAP,
   OFFICIAL_LAB_X_HANDLES,
   TOPIC_QUOTAS,
 } from "./taxonomy.ts";
@@ -58,19 +61,8 @@ export function normalizeSignalScore(signalScore: number): number {
   return Number(((100 * signalScore) / (signalScore + 55)).toFixed(2));
 }
 
-const CORE_BONUS_TOPICS = new Set([
-  "agents",
-  "reinforcement-learning",
-  "reasoning",
-  "evaluation",
-  "memory",
-  "code",
-  "training",
-  "efficiency",
-]);
-
 export function computeTrackBonus(topicId: string, readingListIds: string[]): number {
-  let bonus = CORE_BONUS_TOPICS.has(topicId) ? 10 : 0;
+  let bonus = FRONTIER_TOPIC_MAP.has(topicId) ? 10 : 0;
   if (readingListIds.includes("harness-engineering") || readingListIds.includes("self-improving-agents")) {
     bonus += 5;
   }
@@ -148,12 +140,14 @@ interface TopCutCandidate {
   alphaxiv_score: number;
   x_mentions: number;
   x_handles: string[];
+  x_weighted_score: number;
   x_s_tier_hits: number;
   topic_hints: string[];
   reading_list_hints: string[];
   has_code: boolean;
   is_top_lab: boolean;
   matched_labs: string[];
+  github_stars: number;
   signal_score: number;
   rubric_checks: RubricJudgeOutput["checks"] | null;
   rubric_score: number;
@@ -173,7 +167,17 @@ Rules:
 - "value" MUST always be a JSON boolean (true or false). Put "Not found in excerpt" ONLY in "evidence", NEVER in "value".
 - "has_ablation": true ONLY if the paper explicitly ablates/removes a proposed component or compares variants (e.g. "w/o RL", "ablation study", "removing X drops score by Y").
 - "is_narrow_vertical_cv_or_domain": true for narrow computer-vision/graphics/domain tasks outside core LLM/Agent/RL/Reasoning/Efficiency research, including: image/video watermarking, video editing/VFX/matting/avatars, 3D reconstruction/novel-view synthesis/stereo disparity, single-language TTS/audio deepfake, pure continual image classification on CLIP, medical/finance/traffic/physics PDEs. Set false ONLY for general foundation models, LLM/VLM training/efficiency/attention, reasoning, memory, safety/alignment, coding/browser/OS/multi-agent systems, or general embodied VLA foundation models.
-- Classify "topic" into the single MOST SPECIFIC id from below (note: image/video watermarking is NOT "safety"; put it in "multimodal" and mark is_narrow_vertical_cv_or_domain=true):
+- Classify "topic" into the single MOST SPECIFIC id from below using strict mutually-exclusive routing (DO NOT dump specialized papers into "agents"):
+  * Benchmark, evaluation suite, leaderboard, contamination audit, LLM-as-a-judge -> ALWAYS "evaluation" (even when evaluating agents)
+  * Memory mechanism, KV-cache compression, episodic/long-term agent memory, stateful context -> ALWAYS "memory" (even for agent memory)
+  * Safety, alignment, poisoning, jailbreak, red-teaming, privacy, interpretability, guardrails -> ALWAYS "safety" (even for agentic safety/poisoning)
+  * Code generation, SWE-agent, repo repair, PR/code review, vulnerability/bug detection, formal code verification -> ALWAYS "code"
+  * RL policy optimization / reward training (GRPO, PPO, RLVR, DPO, offline/control RL) -> ALWAYS "reinforcement-learning"
+  * Test-time compute, CoT, tree search / MCTS, math/theorem reasoning -> ALWAYS "reasoning"
+  * Inference acceleration, sparse attention, quantization, speculative decoding, MoE routing, kernels -> ALWAYS "efficiency"
+  * Robotics/manipulation/VLA, world models, native video/audio/vision multimodal (including narrow CV/VFX marked is_narrow_vertical_cv_or_domain=true) -> ALWAYS "multimodal"
+  * Pretraining/post-training recipes, scaling laws, optimizers, synthetic training corpora -> ALWAYS "training"
+  * ONLY general task planning, tool-use orchestration, OS/browser interaction, or multi-agent collaboration frameworks not covered above -> "agents"
 ${topicsList}
 - Classify "reading_lists" (0-2 items) from: "Harness Engineering", "Self-Improving Agents", "Hacker Papers".
 
@@ -254,8 +258,8 @@ export async function runStage3And4(issueDate: string): Promise<Stage3And4Result
            github_url, code_url, hf_model_url, project_url,
            first_page_image_url, extracted_sections,
            source_tags, hf_upvotes, hf_rank, alphaxiv_score,
-           x_mentions, x_handles, x_s_tier_hits, topic_hints, reading_list_hints,
-           has_code, is_top_lab, matched_labs, signal_score,
+           x_mentions, x_handles, x_weighted_score, x_s_tier_hits, topic_hints, reading_list_hints,
+           has_code, is_top_lab, matched_labs, github_stars, signal_score,
            rubric_checks, rubric_score, topic_id, reading_list_ids
     FROM frontier_candidates
     WHERE issue_date = ${issueDate}::date AND layer2_status = 'top_cut'
@@ -298,6 +302,27 @@ export async function runStage3And4(issueDate: string): Promise<Stage3And4Result
       c.project_url = assets.projectUrl ?? c.project_url;
       if (c.code_url) c.has_code = true;
 
+      const tags = c.source_tags ?? [];
+      const labDet = detectLabTier([c.affiliations ?? "", ...(c.matched_labs ?? [])].join(" "));
+      let resolvedLabTier: 0 | 1 | 2 = labDet.labTier;
+      if (resolvedLabTier === 0) {
+        if (tags.some((t) => t.startsWith("openalex:tier1-lab") || t.startsWith("lab-blog:"))) resolvedLabTier = 1;
+        else if (tags.some((t) => t.startsWith("openalex:tier2-uni"))) resolvedLabTier = 2;
+      }
+      c.signal_score = computeSignalScore({
+        sourceTags: tags,
+        hfUpvotes: c.hf_upvotes ?? 0,
+        alphaxivScore: c.alphaxiv_score ?? 0,
+        xMentions: c.x_mentions ?? 0,
+        xHandles: c.x_handles ?? [],
+        xWeightedScore: Number(c.x_weighted_score ?? 0),
+        xSTierHits: c.x_s_tier_hits ?? 0,
+        hasCode: Boolean(c.has_code),
+        isTopLab: Boolean(c.is_top_lab || resolvedLabTier > 0),
+        labTier: resolvedLabTier,
+        githubStars: c.github_stars ?? 0,
+      });
+
       await sql`
         UPDATE frontier_candidates
         SET abstract = COALESCE(${assets.abstract}, abstract),
@@ -313,6 +338,7 @@ export async function runStage3And4(issueDate: string): Promise<Stage3And4Result
             hf_model_url = ${c.hf_model_url},
             project_url = ${c.project_url},
             has_code = ${c.has_code},
+            signal_score = ${c.signal_score},
             updated_at = now()
         WHERE id = ${c.id}
       `;
@@ -372,6 +398,27 @@ export async function runStage3And4(issueDate: string): Promise<Stage3And4Result
         rubricScore = computeRubricScore(checks);
       }
     }
+
+    const tags = c.source_tags ?? [];
+    const labDet = detectLabTier([c.affiliations ?? "", ...(c.matched_labs ?? [])].join(" "));
+    let resolvedLabTier: 0 | 1 | 2 = labDet.labTier;
+    if (resolvedLabTier === 0) {
+      if (tags.some((t) => t.startsWith("openalex:tier1-lab") || t.startsWith("lab-blog:"))) resolvedLabTier = 1;
+      else if (tags.some((t) => t.startsWith("openalex:tier2-uni"))) resolvedLabTier = 2;
+    }
+    c.signal_score = computeSignalScore({
+      sourceTags: tags,
+      hfUpvotes: c.hf_upvotes ?? 0,
+      alphaxivScore: c.alphaxiv_score ?? 0,
+      xMentions: c.x_mentions ?? 0,
+      xHandles: c.x_handles ?? [],
+      xWeightedScore: Number(c.x_weighted_score ?? 0),
+      xSTierHits: c.x_s_tier_hits ?? 0,
+      hasCode: Boolean(c.has_code),
+      isTopLab: Boolean(c.is_top_lab || resolvedLabTier > 0),
+      labTier: resolvedLabTier,
+      githubStars: c.github_stars ?? 0,
+    });
 
     const ft = detectFastTrack(c);
     const trackBonus = computeTrackBonus(topicId, readingListIds);
@@ -484,6 +531,7 @@ export async function runStage3And4(issueDate: string): Promise<Stage3And4Result
           reading_list_ids = ${item.readingListIds},
           rubric_checks = ${sql.json(item.checks as never)},
           rubric_score = ${item.rubricScore},
+          signal_score = ${Number(item.cand.signal_score)},
           track_bonus = ${item.trackBonus},
           final_score = ${item.finalScore},
           is_fast_track = ${item.fastTrack},

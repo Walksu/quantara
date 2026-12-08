@@ -6,7 +6,7 @@ import { loadExcludedArxivIds } from "./recall-sources.ts";
 const OFF_TOPIC_VERTICAL_PATTERNS: Array<{ label: string; re: RegExp }> = [
   {
     label: "off_topic_medical",
-    re: /\b(radiology|mri\s+segmentation|ct\s+scan|histopathology|ecg\s+classification|tumor\s+segmentation|diabetic\s+retinopathy|endoscopy|ultrasound\s+image|x-ray\s+diagnosis|clinical\s+trial)\b/i,
+    re: /\b(radiology|mri\s+segmentation|ct\s+scan|low-dose\s+ct|histopathology|pathology|ecg\s+classification|tumor\s+segmentation|diabetic\s+retinopathy|endoscopy|ultrasound(?:\s+image|\s+video)?|surgical|clinical(?:\s+trial|\s+decision)?|biomedical|cardiopulmonary|\bcpr\b|medical\s+vision-language|medical\s+vlp|\behr\b|electronic\s+health\s+record|drug\s+recommendation|x-ray\s+diagnosis)\b/i,
   },
   {
     label: "off_topic_grid_wireless",
@@ -36,6 +36,7 @@ export interface SignalInput {
   hfUpvotes: number;
   alphaxivScore: number;
   xMentions: number;
+  xHandles?: string[];
   xWeightedScore?: number;
   xSTierHits?: number;
   hasCode: boolean;
@@ -44,18 +45,32 @@ export interface SignalInput {
   githubStars: number;
 }
 
+function normalizeSourceChannel(tag: string): string {
+  if (tag.startsWith("arxiv-track:")) return "arxiv_track";
+  if (tag.startsWith("lab-blog:")) return "lab_blog";
+  if (tag.startsWith("openalex:")) return "openalex";
+  return tag;
+}
+
 /**
- * Computes Stage 2 co-occurrence signal_score:
- * 30 * I(sources >= 2) + 25 * I(S-tier X hits >= 2) + 18 * ln(1 + x_weighted)
- * + 15 * ln(1 + hf_upvotes) + 15 * has_code + 15 * is_top_lab + bounded tie-breakers.
+ * Computes Stage 2/3 co-occurrence signal_score:
+ * 30 * I(distinct_channels >= 2) + 25 * I(S-tier X hits >= 2) + 25 * I(dair_ai)
+ * + 18 * ln(1 + x_weighted) + max(15 * ln(1 + hf_upvotes), 10 * I(hf_daily))
+ * + 15 * has_code + labTier(22/6/15) + bounded tie-breakers.
  */
 export function computeSignalScore(s: SignalInput): number {
-  const distinctSources = new Set(s.sourceTags.filter(Boolean)).size;
+  const cleanTags = s.sourceTags.filter(Boolean);
+  const distinctSources = new Set(cleanTags.map(normalizeSourceChannel)).size;
   const multiSourceBonus = distinctSources >= 2 ? 30 : 0;
   const sTierResonanceBonus = (s.xSTierHits ?? 0) >= 2 ? 25 : 0;
+  const hasDairCurated =
+    cleanTags.some((t) => t === "dair_ai" || t === "dair.ai") ||
+    (s.xHandles ?? []).some((h) => ["dair_ai", "omarsar0"].includes(h.toLowerCase()));
+  const dairBonus = hasDairCurated ? 25 : 0;
   const xWeight = s.xWeightedScore && s.xWeightedScore > 0 ? s.xWeightedScore : s.xMentions;
   const xTerm = 18 * Math.log1p(Math.max(0, xWeight));
-  const hfTerm = 15 * Math.log1p(Math.max(0, s.hfUpvotes));
+  const rawHfTerm = 15 * Math.log1p(Math.max(0, s.hfUpvotes));
+  const hfTerm = cleanTags.includes("hf_daily") ? Math.max(rawHfTerm, 10) : rawHfTerm;
   const codeTerm = s.hasCode ? 15 : 0;
   const labTerm =
     s.labTier === 1
@@ -69,7 +84,7 @@ export function computeSignalScore(s: SignalInput): number {
     Math.min(8, Math.log1p(Math.max(0, s.alphaxivScore)) * 1.5) +
     Math.min(6, Math.log1p(Math.max(0, s.githubStars) / 25) * 2);
 
-  return Number((multiSourceBonus + sTierResonanceBonus + xTerm + hfTerm + codeTerm + labTerm + extraTieBreaker).toFixed(2));
+  return Number((multiSourceBonus + sTierResonanceBonus + dairBonus + xTerm + hfTerm + codeTerm + labTerm + extraTieBreaker).toFixed(2));
 }
 
 export function isPureVisionDemoCandidate(title: string, primaryCategory: string | null | undefined): boolean {
@@ -89,6 +104,10 @@ export function evaluateDeterministicRule(row: {
 }): { drop: boolean; reason: string | null } {
   if (row.primaryCategory && !ALLOWED_ARXIV_CATEGORIES.has(row.primaryCategory)) {
     return { drop: true, reason: `off_topic_category:${row.primaryCategory}` };
+  }
+
+  if (row.arxivId && /^\d{4}\.\d{4,5}$/.test(row.arxivId) && row.arxivId < "2610.00000" && (row.hfUpvotes ?? 0) < 50) {
+    return { drop: true, reason: "stale_arxiv_id" };
   }
 
   // Strict 14-day freshness window (unless HF >= 50 viral delayed hit)
@@ -156,6 +175,7 @@ export async function runLayer2Filter(issueDate: string, topLimit = 80): Promise
       hf_upvotes: number;
       alphaxiv_score: number;
       x_mentions: number;
+      x_handles: string[];
       x_weighted_score: number;
       x_s_tier_hits: number;
       has_code: boolean;
@@ -165,7 +185,7 @@ export async function runLayer2Filter(issueDate: string, topLimit = 80): Promise
       SELECT id, arxiv_id, title, abstract, primary_category, published_at,
              affiliations, matched_labs, topic_hints,
              source_tags, hf_upvotes, alphaxiv_score,
-             x_mentions, x_weighted_score, x_s_tier_hits, has_code, is_top_lab, github_stars
+             x_mentions, x_handles, x_weighted_score, x_s_tier_hits, has_code, is_top_lab, github_stars
       FROM frontier_candidates
       WHERE issue_date = ${issueDate}::date
     `,
@@ -224,6 +244,7 @@ export async function runLayer2Filter(issueDate: string, topLimit = 80): Promise
       hfUpvotes: r.hf_upvotes,
       alphaxivScore: r.alphaxiv_score,
       xMentions: r.x_mentions,
+      xHandles: r.x_handles ?? [],
       xWeightedScore: Number(r.x_weighted_score ?? 0),
       xSTierHits: r.x_s_tier_hits ?? 0,
       hasCode: r.has_code,

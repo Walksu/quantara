@@ -255,21 +255,26 @@ async function recallQuantaraPaperSources(): Promise<RecalledSignal[]> {
       LIMIT 150
     `;
     for (const r of rows) {
-      const ids = extractArxivIdsFromText(`${r.url}\n${r.excerpt ?? ""}\n${(r.body_text ?? "").slice(0, 3000)}`);
+      const ids = extractArxivIdsFromText(`${r.url}\n${r.excerpt ?? ""}\n${(r.body_text ?? "").slice(0, 3000)}`)
+        .filter((id) => id >= "2610.00000");
       for (const id of ids) {
         const gh = extractGithubUrl(`${r.excerpt ?? ""}\n${(r.body_text ?? "").slice(0, 3000)}`);
+        const lowerSrc = `${r.source_id} ${r.url} ${r.author ?? ""} ${r.title}`.toLowerCase();
         const tag = r.source_id.includes("hf")
           ? "hf_daily"
           : r.source_id.includes("pwc")
             ? "pwc"
-            : r.source_id.includes("dair")
+            : lowerSrc.includes("dair") || lowerSrc.includes("omarsar0")
               ? "dair_ai"
               : "quantara_sources";
+        // Only carry article title/date when the article is specifically about this single arXiv paper;
+        // multi-paper digests/roundups must resolve each paper's true title & publishedAt from arXiv API.
+        const isSingleDirectArticle = ids.length === 1 && r.url.includes(id);
         out.push({
           arxivId: id,
-          title: r.title,
-          authors: r.author ?? undefined,
-          publishedAt: r.published_at,
+          title: isSingleDirectArticle ? r.title : undefined,
+          authors: isSingleDirectArticle ? (r.author ?? undefined) : undefined,
+          publishedAt: isSingleDirectArticle ? r.published_at : undefined,
           githubUrl: gh,
           hasCode: Boolean(gh),
           sourceTag: tag,
@@ -700,10 +705,11 @@ const ALLOWED_AI_CATEGORIES = new Set([
 const MAX_L1_AGE_MS = 45 * 24 * 60 * 60 * 1000;
 
 export function isEligibleL1Candidate(
-  c: { title?: string | null; primaryCategory?: string | null; publishedAt?: Date | null },
+  c: { arxivId?: string | null; title?: string | null; primaryCategory?: string | null; publishedAt?: Date | null },
   nowMs = Date.now(),
 ): boolean {
   if (!c.title || c.title.startsWith("arXiv:")) return false;
+  if (c.arxivId && /^\d{4}\.\d{4,5}$/.test(c.arxivId) && c.arxivId < "2610.00000") return false;
   if (c.primaryCategory && !ALLOWED_AI_CATEGORIES.has(c.primaryCategory)) return false;
   if (c.publishedAt && nowMs - c.publishedAt.getTime() > MAX_L1_AGE_MS) return false;
   return true;
