@@ -40,12 +40,21 @@ function cleanText(raw: string): string {
   return collapseWhitespace(raw).replace(/\s+([.,;:!?])/g, "$1").trim();
 }
 
-function isUsefulAffiliation(raw: string | null | undefined, authors: string | null | undefined): string | null {
-  const cleaned = cleanText(raw ?? "")
+export function isUsefulAffiliation(raw: string | null | undefined, authors: string | null | undefined): string | null {
+  let src = raw ?? "";
+  if (/\borganization=/i.test(src)) {
+    const orgs = [...src.matchAll(/\borganization=([^,;]+)/gi)]
+      .map((m) => m[1]?.trim() ?? "")
+      .filter(Boolean);
+    if (orgs.length > 0) src = [...new Set(orgs)].join("; ");
+  }
+  const cleaned = cleanText(src)
     .replace(/https?:\/\/\S+/gi, "")
+    .replace(/\b[a-z0-9.-]+\.(?:github\.io|edu|ai|org|dev|io)(?:\/\S*)?/gi, "")
+    .replace(/\*?\s*Part\s+of\s+work\s+done\b.*$/i, "")
+    .replace(/(?:Open-source\s+Model|Project\s+Page|Website|Dataset|Interactive\s+viewer|Data\s+and\s+code|Try\s+it)\s*[:;]?.*$/i, "")
     .replace(/\b(?:ORCID\s*[:：]?\s*)?\d{4}-\d{4}-\d{4}-\d{3}[0-9X]\b/gi, "")
     .replace(/[†*‡§¶]*\s*Corresponding\s+author[s]?\.?/gi, "")
-    .replace(/\bProject\s+Page\b/gi, "")
     .replace(/,\s*(?:[A-Z]{2}\s+)?\d{5,6}(?:-\d{4})?\b/g, "")
     .replace(/\[\s*\]|\(\s*\)/g, "")
     .replace(/^(?:affiliations?|address|corresponding author)\s*:\s*/i, "")

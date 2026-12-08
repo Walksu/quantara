@@ -6,6 +6,7 @@ import { enrichFrontierPaperAssets, type ExtractedSections } from "./arxiv-text.
 import { mapWithConcurrency } from "./concurrency.ts";
 import { computeSignalScore } from "./layer2-filter.ts";
 import {
+  detectFlagshipModelLab,
   detectLabTier,
   FRONTIER_READING_LISTS,
   FRONTIER_TOPICS,
@@ -167,16 +168,16 @@ Rules:
 - "value" MUST always be a JSON boolean (true or false). Put "Not found in excerpt" ONLY in "evidence", NEVER in "value".
 - "has_ablation": true ONLY if the paper explicitly ablates/removes a proposed component or compares variants (e.g. "w/o RL", "ablation study", "removing X drops score by Y").
 - "is_narrow_vertical_cv_or_domain": true for narrow computer-vision/graphics/domain tasks outside core LLM/Agent/RL/Reasoning/Efficiency research, including: image/video watermarking, video editing/VFX/matting/avatars, 3D reconstruction/novel-view synthesis/stereo disparity, single-language TTS/audio deepfake, pure continual image classification on CLIP, medical/finance/traffic/physics PDEs. Set false ONLY for general foundation models, LLM/VLM training/efficiency/attention, reasoning, memory, safety/alignment, coding/browser/OS/multi-agent systems, or general embodied VLA foundation models.
-- Classify "topic" into the single MOST SPECIFIC id from below using strict mutually-exclusive routing (DO NOT dump specialized papers into "agents"):
-  * Benchmark, evaluation suite, leaderboard, contamination audit, LLM-as-a-judge -> ALWAYS "evaluation" (even when evaluating agents)
+- Classify "topic" into the single MOST SPECIFIC id from below using strict mutually-exclusive routing (DO NOT dump specialized papers into "agents" or over-assign "evaluation"):
   * Memory mechanism, KV-cache compression, episodic/long-term agent memory, stateful context -> ALWAYS "memory" (even for agent memory)
-  * Safety, alignment, poisoning, jailbreak, red-teaming, privacy, interpretability, guardrails -> ALWAYS "safety" (even for agentic safety/poisoning)
+  * Safety, alignment, poisoning, jailbreak, red-teaming, privacy, interpretability, subliminal traits, unlearning, guardrails -> ALWAYS "safety" (even for agentic safety/poisoning)
   * Code generation, SWE-agent, repo repair, PR/code review, vulnerability/bug detection, formal code verification -> ALWAYS "code"
   * RL policy optimization / reward training (GRPO, PPO, RLVR, DPO, offline/control RL) -> ALWAYS "reinforcement-learning"
   * Test-time compute, CoT, tree search / MCTS, math/theorem reasoning -> ALWAYS "reasoning"
   * Inference acceleration, sparse attention, quantization, speculative decoding, MoE routing, kernels -> ALWAYS "efficiency"
-  * Robotics/manipulation/VLA, world models, native video/audio/vision multimodal (including narrow CV/VFX marked is_narrow_vertical_cv_or_domain=true) -> ALWAYS "multimodal"
+  * Robotics/manipulation/VLA, world models, native video/audio/speech/vision/3D multimodal (including narrow CV/VFX marked is_narrow_vertical_cv_or_domain=true) -> ALWAYS "multimodal"
   * Pretraining/post-training recipes, scaling laws, optimizers, synthetic training corpora -> ALWAYS "training"
+  * ONLY when the paper's PRIMARY contribution is introducing a NEW benchmark, dataset, leaderboard, or evaluation protocol -> "evaluation". If a paper proposes a new model/method and merely evaluates it on benchmarks, route by its method/domain (vision/3D/speech -> "multimodal", alignment/unlearning/subliminal traits -> "safety", etc.).
   * ONLY general task planning, tool-use orchestration, OS/browser interaction, or multi-agent collaboration frameworks not covered above -> "agents"
 ${topicsList}
 - Classify "reading_lists" (0-2 items) from: "Harness Engineering", "Self-Improving Agents", "Hacker Papers".
@@ -248,6 +249,36 @@ export interface Stage3And4Result {
   disagreementCount: number;
 }
 
+function refreshCandidateLabAndSignal(c: TopCutCandidate): void {
+  const tags = c.source_tags ?? [];
+  const labDet = detectLabTier([c.affiliations ?? "", ...(c.matched_labs ?? [])].join(" "));
+  const flagshipLab = detectFlagshipModelLab(c.title);
+  const mergedLabs = new Set<string>([...(c.matched_labs ?? []), ...labDet.matchedLabs]);
+  if (flagshipLab) mergedLabs.add(flagshipLab);
+  c.matched_labs = [...mergedLabs];
+
+  let resolvedLabTier: 0 | 1 | 2 = labDet.labTier;
+  if (flagshipLab) resolvedLabTier = 1;
+  if (resolvedLabTier === 0) {
+    if (tags.some((t) => t.startsWith("openalex:tier1-lab") || t.startsWith("lab-blog:"))) resolvedLabTier = 1;
+    else if (tags.some((t) => t.startsWith("openalex:tier2-uni"))) resolvedLabTier = 2;
+  }
+  c.is_top_lab = c.matched_labs.length > 0 || resolvedLabTier > 0;
+  c.signal_score = computeSignalScore({
+    sourceTags: tags,
+    hfUpvotes: c.hf_upvotes ?? 0,
+    alphaxivScore: c.alphaxiv_score ?? 0,
+    xMentions: c.x_mentions ?? 0,
+    xHandles: c.x_handles ?? [],
+    xWeightedScore: Number(c.x_weighted_score ?? 0),
+    xSTierHits: c.x_s_tier_hits ?? 0,
+    hasCode: Boolean(c.has_code),
+    isTopLab: c.is_top_lab,
+    labTier: resolvedLabTier,
+    githubStars: c.github_stars ?? 0,
+  });
+}
+
 /**
  * Runs Stage 3 (Asset Enrichment: PDF Page 1 WebP + 4-Section Slicing + Strict Affiliations)
  * and Stage 4 (Fast-Track Bypass + 6-Boolean Checklist + Boundary Dual-Model Cross-Check + S/A/B Tiers).
@@ -279,74 +310,66 @@ export async function runStage3And4(issueDate: string): Promise<Stage3And4Result
   }
 
   const enrichFlags = await mapWithConcurrency(rows, 4, async (c): Promise<boolean> => {
-    if (c.extracted_sections && c.first_page_image_url) return false;
-    if (!c.arxiv_id) return false;
-    const pdfUrl = c.pdf_url || `https://arxiv.org/pdf/${c.arxiv_id}`;
-    try {
-      const assets = await enrichFrontierPaperAssets({
-        arxivId: c.arxiv_id,
-        pdfUrl,
-        authors: c.authors,
-        existingAbstract: c.abstract,
-        existingAffiliations: c.affiliations,
-        existingCodeUrl: c.code_url || c.github_url,
-      });
+    const alreadyEnriched = Boolean(c.extracted_sections && c.first_page_image_url);
+    if (!alreadyEnriched && c.arxiv_id) {
+      const pdfUrl = c.pdf_url || `https://arxiv.org/pdf/${c.arxiv_id}`;
+      try {
+        const assets = await enrichFrontierPaperAssets({
+          arxivId: c.arxiv_id,
+          pdfUrl,
+          authors: c.authors,
+          existingAbstract: c.abstract,
+          existingAffiliations: c.affiliations,
+          existingCodeUrl: c.code_url || c.github_url,
+        });
 
-      c.extracted_sections = assets.sections;
-      c.first_page_image_url = assets.firstPageImageUrl ?? c.first_page_image_url;
-      c.affiliations = assets.affiliations ?? c.affiliations;
-      c.matched_labs = assets.matchedLabs.length > 0 ? assets.matchedLabs : c.matched_labs;
-      c.is_top_lab = c.matched_labs.length > 0;
-      c.code_url = assets.codeUrl ?? c.code_url;
-      c.hf_model_url = assets.hfModelUrl ?? c.hf_model_url;
-      c.project_url = assets.projectUrl ?? c.project_url;
-      if (c.code_url) c.has_code = true;
+        c.extracted_sections = assets.sections;
+        c.first_page_image_url = assets.firstPageImageUrl ?? c.first_page_image_url;
+        c.affiliations = assets.affiliations ?? c.affiliations;
+        c.matched_labs = assets.matchedLabs.length > 0 ? assets.matchedLabs : c.matched_labs;
+        c.code_url = assets.codeUrl ?? c.code_url;
+        c.hf_model_url = assets.hfModelUrl ?? c.hf_model_url;
+        c.project_url = assets.projectUrl ?? c.project_url;
+        if (c.code_url) c.has_code = true;
 
-      const tags = c.source_tags ?? [];
-      const labDet = detectLabTier([c.affiliations ?? "", ...(c.matched_labs ?? [])].join(" "));
-      let resolvedLabTier: 0 | 1 | 2 = labDet.labTier;
-      if (resolvedLabTier === 0) {
-        if (tags.some((t) => t.startsWith("openalex:tier1-lab") || t.startsWith("lab-blog:"))) resolvedLabTier = 1;
-        else if (tags.some((t) => t.startsWith("openalex:tier2-uni"))) resolvedLabTier = 2;
+        refreshCandidateLabAndSignal(c);
+
+        await sql`
+          UPDATE frontier_candidates
+          SET abstract = COALESCE(${assets.abstract}, abstract),
+              affiliations = ${c.affiliations},
+              matched_labs = ${c.matched_labs},
+              is_top_lab = ${c.is_top_lab},
+              extracted_sections = ${sql.json(assets.sections as never)},
+              intro_text = ${assets.sections.intro.slice(0, 3800)},
+              fulltext_source = ${assets.fulltextSource},
+              first_page_image_url = ${c.first_page_image_url},
+              code_url = ${c.code_url},
+              github_url = COALESCE(github_url, ${c.code_url}),
+              hf_model_url = ${c.hf_model_url},
+              project_url = ${c.project_url},
+              has_code = ${c.has_code},
+              signal_score = ${c.signal_score},
+              updated_at = now()
+          WHERE id = ${c.id}
+        `;
+        return true;
+      } catch (err) {
+        console.warn("[frontier-v2] stage3 asset enrichment skipped for candidate", c.arxiv_id ?? c.id, err);
       }
-      c.signal_score = computeSignalScore({
-        sourceTags: tags,
-        hfUpvotes: c.hf_upvotes ?? 0,
-        alphaxivScore: c.alphaxiv_score ?? 0,
-        xMentions: c.x_mentions ?? 0,
-        xHandles: c.x_handles ?? [],
-        xWeightedScore: Number(c.x_weighted_score ?? 0),
-        xSTierHits: c.x_s_tier_hits ?? 0,
-        hasCode: Boolean(c.has_code),
-        isTopLab: Boolean(c.is_top_lab || resolvedLabTier > 0),
-        labTier: resolvedLabTier,
-        githubStars: c.github_stars ?? 0,
-      });
-
-      await sql`
-        UPDATE frontier_candidates
-        SET abstract = COALESCE(${assets.abstract}, abstract),
-            affiliations = ${c.affiliations},
-            matched_labs = ${c.matched_labs},
-            is_top_lab = ${c.is_top_lab},
-            extracted_sections = ${sql.json(assets.sections as never)},
-            intro_text = ${assets.sections.intro.slice(0, 3800)},
-            fulltext_source = ${assets.fulltextSource},
-            first_page_image_url = ${c.first_page_image_url},
-            code_url = ${c.code_url},
-            github_url = COALESCE(github_url, ${c.code_url}),
-            hf_model_url = ${c.hf_model_url},
-            project_url = ${c.project_url},
-            has_code = ${c.has_code},
-            signal_score = ${c.signal_score},
-            updated_at = now()
-        WHERE id = ${c.id}
-      `;
-      return true;
-    } catch (err) {
-      console.warn("[frontier-v2] stage3 asset enrichment skipped for candidate", c.arxiv_id ?? c.id, err);
-      return false;
     }
+
+    // Even when assets are already enriched on reruns, always refresh lab tier & signal_score
+    refreshCandidateLabAndSignal(c);
+    await sql`
+      UPDATE frontier_candidates
+      SET matched_labs = ${c.matched_labs},
+          is_top_lab = ${c.is_top_lab},
+          signal_score = ${c.signal_score},
+          updated_at = now()
+      WHERE id = ${c.id}
+    `;
+    return false;
   });
   const enrichedCount = enrichFlags.filter(Boolean).length;
 
@@ -399,26 +422,7 @@ export async function runStage3And4(issueDate: string): Promise<Stage3And4Result
       }
     }
 
-    const tags = c.source_tags ?? [];
-    const labDet = detectLabTier([c.affiliations ?? "", ...(c.matched_labs ?? [])].join(" "));
-    let resolvedLabTier: 0 | 1 | 2 = labDet.labTier;
-    if (resolvedLabTier === 0) {
-      if (tags.some((t) => t.startsWith("openalex:tier1-lab") || t.startsWith("lab-blog:"))) resolvedLabTier = 1;
-      else if (tags.some((t) => t.startsWith("openalex:tier2-uni"))) resolvedLabTier = 2;
-    }
-    c.signal_score = computeSignalScore({
-      sourceTags: tags,
-      hfUpvotes: c.hf_upvotes ?? 0,
-      alphaxivScore: c.alphaxiv_score ?? 0,
-      xMentions: c.x_mentions ?? 0,
-      xHandles: c.x_handles ?? [],
-      xWeightedScore: Number(c.x_weighted_score ?? 0),
-      xSTierHits: c.x_s_tier_hits ?? 0,
-      hasCode: Boolean(c.has_code),
-      isTopLab: Boolean(c.is_top_lab || resolvedLabTier > 0),
-      labTier: resolvedLabTier,
-      githubStars: c.github_stars ?? 0,
-    });
+    refreshCandidateLabAndSignal(c);
 
     const ft = detectFastTrack(c);
     const trackBonus = computeTrackBonus(topicId, readingListIds);

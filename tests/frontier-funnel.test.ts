@@ -15,6 +15,7 @@ import { isEligibleL1Candidate } from "../packages/backend/src/frontier/layer1-r
 import { sanitizeFactCheckResult } from "../packages/backend/src/frontier/verify.ts";
 import {
   buildPaperSlug,
+  detectFlagshipModelLab,
   detectLabTier,
   detectTopLabs,
   extractArxivIdsFromText,
@@ -23,6 +24,7 @@ import {
   isAffiliationAuthorDuplicate,
   TOPIC_QUOTAS,
 } from "../packages/backend/src/frontier/taxonomy.ts";
+import { isUsefulAffiliation } from "../packages/backend/src/frontier/arxiv-text.ts";
 import { escapeInvalidBackslashesInStrings } from "../packages/backend/src/providers/llm.ts";
 
 test("extractArxivIdsFromText extracts canonical YYMM.NNNNN across arxiv, hf, alphaxiv", () => {
@@ -468,4 +470,35 @@ test("expanded medical blacklist, dair_ai weighting, channel normalization, old-
   });
   assert.equal(noisyVerify.status, "passed");
   assert.equal(noisyVerify.issues.length, 0);
+});
+
+test("lab matchers, flagship model title fallback, and XML/URL/footnote affiliation cleaning work cleanly", () => {
+  const mm = detectLabTier("MiniMax; Tsinghua University; Zhejiang University");
+  assert.equal(mm.labTier, 1);
+  assert.ok(mm.matchedLabs.includes("MiniMax"));
+
+  const gg = detectLabTier("Google (United States), San Jose, CA");
+  assert.equal(gg.labTier, 1);
+  assert.ok(gg.matchedLabs.includes("Google Research"));
+
+  const sh = detectLabTier("Shanghai Artificial Intelligence Laboratory");
+  assert.equal(sh.labTier, 2);
+  assert.ok(sh.matchedLabs.includes("Shanghai AI Lab"));
+
+  assert.equal(detectFlagshipModelLab("MiniMax-M4: Efficient 2.74T MoE"), "MiniMax");
+  assert.equal(detectFlagshipModelLab("Nemotron 3.5 Embed and Rerank"), "NVIDIA");
+  assert.equal(detectFlagshipModelLab("Evaluating Qwen3-8B and DeepSeek-R1"), null);
+
+  assert.equal(
+    isUsefulAffiliation("organization=Beijing Institute of Technology, addressline=Zhongguancun, postcode=100081", "Alice"),
+    "Beijing Institute of Technology",
+  );
+  assert.equal(
+    isUsefulAffiliation("Stanford University vgi.stanford.edu *Part of work done when visiting Google", "Alice"),
+    "Stanford University",
+  );
+  assert.equal(
+    isUsefulAffiliation("Website Dataset Code", "Alice"),
+    null,
+  );
 });

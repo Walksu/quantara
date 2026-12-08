@@ -1,5 +1,5 @@
 import { sql } from "../db.ts";
-import { detectLabTier, inferPreliminaryTopic, TOPIC_QUOTAS } from "./taxonomy.ts";
+import { detectFlagshipModelLab, detectLabTier, inferPreliminaryTopic, TOPIC_QUOTAS } from "./taxonomy.ts";
 import { loadExcludedArxivIds } from "./recall-sources.ts";
 
 // Non-core vertical domain keywords to drop deterministically (0 LLM cost)
@@ -230,7 +230,9 @@ export async function runLayer2Filter(issueDate: string, topLimit = 80): Promise
     });
 
     const labDet = detectLabTier([r.affiliations ?? "", ...(r.matched_labs ?? [])].join(" "));
+    const flagshipLab = detectFlagshipModelLab(r.title);
     let labTier: 0 | 1 | 2 = labDet.labTier;
+    if (flagshipLab) labTier = 1;
     if (labTier === 0) {
       if (tags.some((t) => t.startsWith("openalex:tier1-lab") || t.startsWith("lab-blog:"))) {
         labTier = 1;

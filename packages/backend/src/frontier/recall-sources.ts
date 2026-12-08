@@ -120,7 +120,9 @@ export async function recallTopInstitutionsOpenAlex(issueDate: string): Promise<
 
   const signals: RecalledSignal[] = [];
 
-  for (const batch of batches) {
+  for (let bIdx = 0; bIdx < batches.length; bIdx += 1) {
+    const batch = batches[bIdx]!;
+    if (bIdx > 0) await new Promise((r) => setTimeout(r, 300));
     try {
       const filter = [
         "locations.source.id:S4306400194",
@@ -129,8 +131,16 @@ export async function recallTopInstitutionsOpenAlex(issueDate: string): Promise<
         `authorships.institutions.lineage:${batch.lineage}`,
       ].join(",");
       const url = `https://api.openalex.org/works?filter=${encodeURIComponent(filter)}&sort=publication_date:desc&per-page=50&select=id,title,doi,ids,locations,publication_date,authorships&mailto=research@quantara.cn`;
-      const res = await guardedFetch(url, { headers: { accept: "application/json" }, timeoutMs: 12_000 });
-      if (res.status !== 200) continue;
+      let res = await guardedFetch(url, { headers: { accept: "application/json" }, timeoutMs: 18_000 });
+      if (res.status === 429 || res.status >= 500) {
+        console.warn(`[frontier-v2] openalex ${batch.tag} HTTP ${res.status}, retrying after 800ms`);
+        await new Promise((r) => setTimeout(r, 800));
+        res = await guardedFetch(url, { headers: { accept: "application/json" }, timeoutMs: 18_000 });
+      }
+      if (res.status !== 200) {
+        console.warn(`[frontier-v2] openalex ${batch.tag} skipped with HTTP ${res.status}`);
+        continue;
+      }
 
       const json = JSON.parse(res.text()) as { results?: Array<Record<string, any>> };
       for (const work of json.results ?? []) {
@@ -368,7 +378,7 @@ export async function recallNicheArxivTracks(issueDate: string): Promise<Recalle
               if (a) affList.push(decodeXmlEntities(a));
             }
             const rawAff = affList.length > 0 ? [...new Set(affList)].slice(0, 5).join(", ") : "";
-            const labDet = detectLabTier(`${rawAff}\n${abstract ?? ""}`);
+            const labDet = rawAff ? detectLabTier(rawAff) : { isTopLab: false, labTier: 0 as const, matchedLabs: [] };
 
             signals.push(
               makeBaseSignal({

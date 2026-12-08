@@ -95,7 +95,7 @@ const TIER1_LAB_MATCHERS: Array<{ label: string; pattern: RegExp }> = [
   { label: "OpenAI", pattern: /\bopenai\b/i },
   { label: "Anthropic", pattern: /\banthropic\b/i },
   { label: "Google DeepMind", pattern: /\b(google\s+deepmind|deepmind)\b/i },
-  { label: "Google Research", pattern: /\b(google\s+(?:research|ai|brain)|google\s+llc)\b/i },
+  { label: "Google Research", pattern: /\bgoogle(?:\s+(?:research|ai|brain|llc|cloud))?\b/i },
   { label: "Meta FAIR", pattern: /\b(meta\s+ai|meta\s+fair|fair\s+at\s+meta|facebook\s+ai\s+research)\b/i },
   { label: "Microsoft Research", pattern: /\bmicrosoft(?:\s+research|\s+ai)?\b/i },
   { label: "NVIDIA", pattern: /\bnvidia\b/i },
@@ -107,7 +107,7 @@ const TIER1_LAB_MATCHERS: Array<{ label: string; pattern: RegExp }> = [
   { label: "Cohere", pattern: /\bcohere(?:\s+for\s+ai|\s+labs)?\b/i },
   { label: "Moonshot AI", pattern: /\b(moonshot\s+ai|kimi\s+team|@moonshot\.cn)\b/i },
   { label: "Zhipu AI", pattern: /\b(zhipu\s+ai|z\.ai|glm\s+team|@zhipuai\.cn)\b/i },
-  { label: "MiniMax", pattern: /\b(minimax\s+(?:ai|research)|minimaxi|@minimax\.(?:io|chat))\b/i },
+  { label: "MiniMax", pattern: /\b(minimax(?:\s+(?:ai|research))?|minimaxi|@minimax\.(?:io|chat))\b/i },
   { label: "AI2", pattern: /\b(allen\s+institute(?:\s+for\s+ai)?|\bai2\b)\b/i },
   { label: "StepFun", pattern: /\bstepfun\b/i },
   { label: "Sakana AI", pattern: /\bsakana\s+ai\b/i },
@@ -134,7 +134,7 @@ const TIER2_UNI_MATCHERS: Array<{ label: string; pattern: RegExp }> = [
   { label: "ETH Zurich", pattern: /\beth\s+z[uü]rich\b/i },
   { label: "Oxford", pattern: /\buniversity\s+of\s+oxford\b/i },
   { label: "Cambridge", pattern: /\buniversity\s+of\s+cambridge\b/i },
-  { label: "Shanghai AI Lab", pattern: /\bshanghai\s+ai\s+lab(?:oratory)?\b/i },
+  { label: "Shanghai AI Lab", pattern: /\bshanghai\s+(?:ai|artificial\s+intelligence)\s+lab(?:oratory)?\b/i },
   { label: "NUS / NTU", pattern: /\b(national\s+university\s+of\s+singapore|nanyang\s+technological\s+university)\b/i },
   { label: "Georgia Tech", pattern: /\bgeorgia\s+(?:institute\s+of\s+technology|tech)\b/i },
   { label: "KAIST", pattern: /\bkaist\b/i },
@@ -366,6 +366,29 @@ export function detectLabTier(affiliationText: string): {
 export function detectTopLabs(affiliationText: string): { isTopLab: boolean; matchedLabs: string[] } {
   const { isTopLab, matchedLabs } = detectLabTier(affiliationText);
   return { isTopLab, matchedLabs };
+}
+
+const FLAGSHIP_MODEL_TITLE_LABS: Array<{ label: string; pattern: RegExp }> = [
+  { label: "MiniMax", pattern: /^(?:[A-Za-z0-9._-]+:\s*)?MiniMax(?:-M\d|\s+Sparse)\b/i },
+  { label: "DeepSeek", pattern: /^(?:[A-Za-z0-9._-]+:\s*)?DeepSeek-(?:R\d|V\d)\b/i },
+  { label: "Alibaba Tongyi", pattern: /^(?:[A-Za-z0-9._-]+:\s*)?Qwen\d(?:\.\d)?\b/i },
+  { label: "NVIDIA", pattern: /^(?:[A-Za-z0-9._-]+:\s*)?Nemotron(?:\s+\d|\b)/i },
+  { label: "Moonshot AI", pattern: /^(?:[A-Za-z0-9._-]+:\s*)?Kimi-K\d\b/i },
+  { label: "Zhipu AI", pattern: /^(?:[A-Za-z0-9._-]+:\s*)?GLM-\d\b/i },
+  { label: "Meta FAIR", pattern: /^(?:[A-Za-z0-9._-]+:\s*)?Llama-\d\b/i },
+  { label: "Google DeepMind", pattern: /^(?:[A-Za-z0-9._-]+:\s*)?Gemma-\d\b/i },
+];
+
+/**
+ * Fallback Tier-1 lab detection from flagship model paper titles when author affiliations are missing.
+ */
+export function detectFlagshipModelLab(title: string | null | undefined): string | null {
+  if (!title) return null;
+  const clean = title.trim();
+  for (const m of FLAGSHIP_MODEL_TITLE_LABS) {
+    if (m.pattern.test(clean)) return m.label;
+  }
+  return null;
 }
 
 export type ScholarTier = "S" | "A" | "B";
