@@ -1,6 +1,7 @@
 import { sql } from "../db.ts";
 import { invalidateFrontierCache } from "../site/frontier-stats.ts";
 import type { ExtractedSections } from "./arxiv-text.ts";
+import { mapWithConcurrency } from "./concurrency.ts";
 import { buildPaperSlug, getTopicMeta } from "./taxonomy.ts";
 import { verifyCandidateFactuality } from "./verify.ts";
 import { generateStructuredDraftForCandidate, type FrontierDraftPayloadV2 } from "./write.ts";
@@ -112,6 +113,7 @@ export async function approveCandidate(
     readingListIds?: string[];
     featured?: boolean;
   },
+  internal?: { skipRecompute?: boolean },
 ) {
   let [cand] = await sql<{
     id: number;
@@ -252,7 +254,7 @@ export async function approveCandidate(
     RETURNING id, slug
   `;
 
-  if (opts.featured && paper) {
+  if (opts.featured && paper && !internal?.skipRecompute) {
     await sql`
       UPDATE frontier_papers
       SET featured = (id = ${paper.id})
@@ -260,9 +262,112 @@ export async function approveCandidate(
     `;
   }
 
-  await recomputeIssueState(cand.issue_date);
-  invalidateFrontierCache();
+  if (!internal?.skipRecompute) {
+    await recomputeIssueState(cand.issue_date);
+    invalidateFrontierCache();
+  }
   return { ok: true, candidateId, paperId: paper?.id, slug: paper?.slug, issueDate: cand.issue_date };
+}
+
+export interface BatchApproveItemInput {
+  id: number;
+  topicId?: string;
+  readingListIds?: string[];
+  tags?: string[];
+  note?: string;
+}
+
+/**
+ * Batch-approves & publishes eligible candidates while strictly skipping any rejected or already-approved rows.
+ */
+export async function batchApproveCandidates(opts: {
+  actor: string;
+  items: BatchApproveItemInput[];
+}) {
+  const uniqueMap = new Map<number, BatchApproveItemInput>();
+  for (const item of opts.items) {
+    if (Number.isInteger(item.id) && item.id > 0 && !uniqueMap.has(item.id)) {
+      uniqueMap.set(item.id, item);
+    }
+  }
+  const uniqueItems = [...uniqueMap.values()];
+  if (uniqueItems.length === 0) {
+    return {
+      ok: true,
+      approvedCount: 0,
+      skippedRejectedCount: 0,
+      skippedApprovedCount: 0,
+      failedCount: 0,
+      approvedIds: [] as number[],
+    };
+  }
+
+  const ids = uniqueItems.map((x) => x.id);
+  const statusRows = await sql<{ id: number; review_status: string; tier_bucket: string | null }[]>`
+    SELECT id, review_status, tier_bucket
+    FROM frontier_candidates
+    WHERE id = ANY(${ids}::bigint[])
+  `;
+  const rowMap = new Map(statusRows.map((r) => [Number(r.id), r]));
+
+  let skippedRejectedCount = 0;
+  let skippedApprovedCount = 0;
+  const eligible: BatchApproveItemInput[] = [];
+
+  for (const item of uniqueItems) {
+    const row = rowMap.get(item.id);
+    if (!row) continue;
+    if (row.review_status === "rejected" || row.tier_bucket === "rejected") {
+      skippedRejectedCount += 1;
+      continue;
+    }
+    if (row.review_status === "approved") {
+      skippedApprovedCount += 1;
+      continue;
+    }
+    eligible.push(item);
+  }
+
+  const results = await mapWithConcurrency(eligible, 3, async (item) => {
+    try {
+      const res = await approveCandidate(
+        item.id,
+        {
+          actor: opts.actor,
+          topicId: item.topicId,
+          readingListIds: item.readingListIds,
+          tags: item.tags,
+          note: item.note,
+          featured: false,
+        },
+        { skipRecompute: true },
+      );
+      return res ? { ok: true as const, id: item.id, issueDate: res.issueDate } : { ok: false as const, id: item.id, issueDate: null };
+    } catch (err) {
+      console.warn("[frontier-v2] batch approve failed for candidate", item.id, err);
+      return { ok: false as const, id: item.id, issueDate: null };
+    }
+  });
+
+  const approvedIds = results.filter((r) => r.ok).map((r) => r.id);
+  const failedCount = results.filter((r) => !r.ok).length;
+  const issueDates = [...new Set(results.map((r) => r.issueDate).filter((d): d is string => Boolean(d)))];
+
+  for (const issueDate of issueDates) {
+    await recomputeIssueState(issueDate);
+  }
+  if (approvedIds.length > 0) {
+    invalidateFrontierCache();
+  }
+
+  return {
+    ok: true,
+    approvedCount: approvedIds.length,
+    skippedRejectedCount,
+    skippedApprovedCount,
+    failedCount,
+    approvedIds,
+  };
 }
 
 export async function rejectCandidate(

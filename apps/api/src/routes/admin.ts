@@ -20,7 +20,7 @@ import { sendProblem } from "../http/respond.ts";
 import { adminHandler } from "./admin-auth.ts";
 import { registerLibraryAdmin } from "./library.ts";
 import { getAdminFrontierOverview, runFrontierPipeline, upsertScholarWatchlist } from "@aihot/backend/frontier/pipeline";
-import { approveCandidate, rejectCandidate, rescueAndDraftCandidate, setHeadlinePaper } from "@aihot/backend/frontier/layer4-review";
+import { approveCandidate, batchApproveCandidates, rejectCandidate, rescueAndDraftCandidate, setHeadlinePaper } from "@aihot/backend/frontier/layer4-review";
 import {
   executeRadarScoutRun,
   approveRadarInvestigation,
@@ -367,6 +367,16 @@ export function registerAdmin(app: FastifyInstance) {
     const id = Number(param(req, "id"));
     const b = body<{ tags?: string[]; note?: string; topicId?: string; readingListIds?: string[]; featured?: boolean }>(req);
     return orNotFound(req, reply, await approveCandidate(id, { ...b, actor: actorOf(admin) }));
+  }));
+
+  app.post("/api/admin/frontier/batch-approve", adminHandler(async (req, reply, admin) => {
+    const b = body<{
+      items?: Array<{ id: number; topicId?: string; readingListIds?: string[]; tags?: string[]; note?: string }>;
+    }>(req);
+    if (!Array.isArray(b.items) || b.items.length === 0) {
+      return sendProblem(req, reply, { status: 400, code: "bad_request", detail: "No candidates provided for batch approval." });
+    }
+    return batchApproveCandidates({ items: b.items, actor: actorOf(admin) });
   }));
 
   app.post("/api/admin/frontier/candidates/:id/reject", adminHandler(async (req, reply, admin) => {

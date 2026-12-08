@@ -139,6 +139,7 @@ export default function AdminFrontierPage() {
 
   const [tab, setTab] = useState<string>(searchParams.get("stage") || "fast_track");
   const [selectedTopic, setSelectedTopic] = useState<string>("all");
+  const [publishedIds, setPublishedIds] = useState<Set<number>>(() => new Set());
   const [draftEdits, setDraftEdits] = useState<Record<number, { topicId: string; lists: string[]; tags: string[]; note: string }>>({});
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [rejectPopoverId, setRejectPopoverId] = useState<number | null>(null);
@@ -195,7 +196,7 @@ export default function AdminFrontierPage() {
 
   const handleApprove = async (c: CandidateRow, featured = false) => {
     const edit = getEdit(c);
-    await run(
+    const out = await run<{ ok?: boolean }>(
       "POST",
       `/api/admin/frontier/candidates/${c.id}/approve`,
       {
@@ -207,6 +208,51 @@ export default function AdminFrontierPage() {
       },
       { success: `已发布至前沿研究：${c.title}`, label: `approve-${c.id}` },
     );
+    if (out) {
+      setPublishedIds((prev) => new Set(prev).add(c.id));
+    }
+  };
+
+  const handleBatchApprove = async (targets: CandidateRow[]) => {
+    if (targets.length === 0) return;
+    const topicLabel =
+      selectedTopic === "all"
+        ? "当前视图全部"
+        : selectedTopic === "unassigned"
+          ? "未进 Stage 4"
+          : DEFAULT_TOPICS.find((t) => t.id === selectedTopic)?.labelZh ?? selectedTopic;
+    if (
+      typeof window !== "undefined" &&
+      !window.confirm(`确认一键通过并发布「${topicLabel}」下的 ${targets.length} 篇候选论文？（已自动跳过「已毙掉」和「已发布」论文）`)
+    ) {
+      return;
+    }
+    const items = targets.map((c) => {
+      const edit = getEdit(c);
+      return {
+        id: c.id,
+        topicId: edit.topicId,
+        readingListIds: edit.lists,
+        tags: edit.tags.length > 0 ? edit.tags : [PASS_TAGS[0]],
+        note: edit.note,
+      };
+    });
+    const out = await run<{ ok?: boolean; approvedCount?: number; approvedIds?: number[] }>(
+      "POST",
+      "/api/admin/frontier/batch-approve",
+      { items },
+      {
+        success: `已批量通过并发布「${topicLabel}」候选论文（已排除毙掉与已发布项）`,
+        label: "batch-approve",
+      },
+    );
+    if (out?.approvedIds && out.approvedIds.length > 0) {
+      setPublishedIds((prev) => {
+        const next = new Set(prev);
+        for (const id of out.approvedIds!) next.add(id);
+        return next;
+      });
+    }
   };
 
   const handleReject = async (c: CandidateRow) => {
@@ -391,6 +437,16 @@ export default function AdminFrontierPage() {
               selectedTopic === "all"
                 ? data.candidates
                 : data.candidates.filter((c) => (c.topic_id || "unassigned") === selectedTopic);
+            const showBatchPublish = tab !== "rejected" && tab !== "approved" && tab !== "scholars";
+            const publishableCandidates = showBatchPublish
+              ? filteredCandidates.filter((c) => {
+                  if (c.review_status === "rejected" || c.review_status === "approved" || publishedIds.has(c.id)) {
+                    return false;
+                  }
+                  if (tab === "all" && c.layer2_status !== "top_cut") return false;
+                  return true;
+                })
+              : [];
 
             return (
               <>
@@ -439,11 +495,25 @@ export default function AdminFrontierPage() {
                       未进 Stage 4 ({unassignedCount})
                     </button>
                   )}
+                  {showBatchPublish && (
+                    <button
+                      type="button"
+                      disabled={Boolean(pending) || publishableCandidates.length === 0}
+                      onClick={() => handleBatchApprove(publishableCandidates)}
+                      className="ml-auto cursor-pointer rounded-md bg-ok px-3 py-1 text-[11.5px] font-medium text-white shadow-xs transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
+                    >
+                      {pending === "batch-approve"
+                        ? "批量发布中..."
+                        : `一键全部通过发布 (${publishableCandidates.length})`}
+                    </button>
+                  )}
                 </div>
                 {filteredCandidates.map((c) => {
             const edit = getEdit(c);
             const isExpanded = expandedId === c.id;
             const isRejectOpen = rejectPopoverId === c.id;
+            const isPublished = c.review_status === "approved" || publishedIds.has(c.id);
+            const isRejected = c.review_status === "rejected";
 
             return (
               <Card key={c.id} className="overflow-hidden">
@@ -639,7 +709,7 @@ export default function AdminFrontierPage() {
                     </div>
 
                     <div className="space-y-2">
-                      {c.tier_bucket === "reserve" && !c.draft_payload && (
+                      {c.tier_bucket === "reserve" && !c.draft_payload && !isPublished && !isRejected && (
                         <button
                           type="button"
                           disabled={Boolean(pending)}
@@ -651,30 +721,50 @@ export default function AdminFrontierPage() {
                       )}
 
                       <div className="flex gap-1.5">
+                        {isPublished ? (
+                          <button
+                            type="button"
+                            disabled
+                            className="flex-1 cursor-default rounded-control border border-ok/40 bg-ok/15 px-2.5 py-1.5 text-[12px] font-medium text-ok"
+                          >
+                            ✓ 已发布
+                          </button>
+                        ) : isRejected ? (
+                          <button
+                            type="button"
+                            disabled
+                            className="flex-1 cursor-default rounded-control border border-hot/30 bg-hot/10 px-2.5 py-1.5 text-[12px] font-medium text-hot/80"
+                          >
+                            已毙掉
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={Boolean(pending)}
+                            onClick={() => handleApprove(c, false)}
+                            className="flex-1 cursor-pointer rounded-control bg-ok px-2.5 py-1.5 text-[12px] font-medium text-white hover:opacity-90 disabled:opacity-50"
+                          >
+                            {pending === `approve-${c.id}` ? "发布中..." : "通过发布"}
+                          </button>
+                        )}
                         <button
                           type="button"
-                          disabled={Boolean(pending)}
-                          onClick={() => handleApprove(c, false)}
-                          className="flex-1 cursor-pointer rounded-control bg-ok px-2.5 py-1.5 text-[12px] font-medium text-white hover:opacity-90 disabled:opacity-50"
-                        >
-                          通过发布
-                        </button>
-                        <button
-                          type="button"
-                          disabled={Boolean(pending)}
-                          onClick={() => (c.review_status === "approved" ? handleFeature(c) : handleApprove(c, true))}
+                          disabled={Boolean(pending) || isRejected}
+                          onClick={() => (isPublished ? handleFeature(c) : handleApprove(c, true))}
                           className="cursor-pointer rounded-control border border-accent px-2 py-1.5 text-[12px] font-medium text-accent hover:bg-accent/10 disabled:opacity-50"
                         >
-                          头条
+                          {c.is_featured ? "已头条" : "头条"}
                         </button>
-                        <button
-                          type="button"
-                          disabled={Boolean(pending)}
-                          onClick={() => setRejectPopoverId(isRejectOpen ? null : c.id)}
-                          className="cursor-pointer rounded-control border border-hot/40 px-2 py-1.5 text-[12px] font-medium text-hot hover:bg-hot/10 disabled:opacity-50"
-                        >
-                          毙掉
-                        </button>
+                        {!isRejected && !isPublished && (
+                          <button
+                            type="button"
+                            disabled={Boolean(pending)}
+                            onClick={() => setRejectPopoverId(isRejectOpen ? null : c.id)}
+                            className="cursor-pointer rounded-control border border-hot/40 px-2 py-1.5 text-[12px] font-medium text-hot hover:bg-hot/10 disabled:opacity-50"
+                          >
+                            毙掉
+                          </button>
+                        )}
                       </div>
 
                       {isRejectOpen && (
