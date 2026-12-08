@@ -3,10 +3,12 @@ import { sql } from "../db.ts";
 import { chatJson, markReceiptsCompleted } from "../providers/llm.ts";
 import { modelFor } from "../editorial/models.ts";
 import { enrichFrontierPaperAssets, type ExtractedSections } from "./arxiv-text.ts";
+import { mapWithConcurrency } from "./concurrency.ts";
 import {
   FRONTIER_READING_LISTS,
   FRONTIER_TOPICS,
   OFFICIAL_LAB_X_HANDLES,
+  TOPIC_QUOTAS,
 } from "./taxonomy.ts";
 
 const coerceBoolean = z.preprocess((val) => {
@@ -272,10 +274,9 @@ export async function runStage3And4(issueDate: string): Promise<Stage3And4Result
     };
   }
 
-  let enrichedCount = 0;
-  for (const c of rows) {
-    if (c.extracted_sections && c.first_page_image_url) continue;
-    if (!c.arxiv_id) continue;
+  const enrichFlags = await mapWithConcurrency(rows, 4, async (c): Promise<boolean> => {
+    if (c.extracted_sections && c.first_page_image_url) return false;
+    if (!c.arxiv_id) return false;
     const pdfUrl = c.pdf_url || `https://arxiv.org/pdf/${c.arxiv_id}`;
     try {
       const assets = await enrichFrontierPaperAssets({
@@ -296,7 +297,6 @@ export async function runStage3And4(issueDate: string): Promise<Stage3And4Result
       c.hf_model_url = assets.hfModelUrl ?? c.hf_model_url;
       c.project_url = assets.projectUrl ?? c.project_url;
       if (c.code_url) c.has_code = true;
-      enrichedCount += 1;
 
       await sql`
         UPDATE frontier_candidates
@@ -316,29 +316,18 @@ export async function runStage3And4(issueDate: string): Promise<Stage3And4Result
             updated_at = now()
         WHERE id = ${c.id}
       `;
+      return true;
     } catch (err) {
       console.warn("[frontier-v2] stage3 asset enrichment skipped for candidate", c.arxiv_id ?? c.id, err);
+      return false;
     }
-  }
+  });
+  const enrichedCount = enrichFlags.filter(Boolean).length;
 
   const judgeModel = await modelFor("frontierJudge");
   const crossModel = await modelFor("frontierCrossCheck");
 
-  let judgedCount = 0;
-  const scored: Array<{
-    cand: TopCutCandidate;
-    topicId: string;
-    readingListIds: string[];
-    rubricScore: number;
-    trackBonus: number;
-    finalScore: number;
-    fastTrack: boolean;
-    fastTrackReason: string | null;
-    disagreement: boolean;
-    checks: RubricJudgeOutput["checks"];
-  }> = [];
-
-  for (const c of rows) {
+  const scoredResults = await mapWithConcurrency(rows, 4, async (c) => {
     const sections: ExtractedSections = c.extracted_sections ?? {
       intro: (c.abstract ?? "").slice(0, 2400),
       method: "",
@@ -350,6 +339,7 @@ export async function runStage3And4(issueDate: string): Promise<Stage3And4Result
     let topicId = c.topic_id ? normalizeTopicId(c.topic_id) : "";
     let readingListIds = c.reading_list_ids ?? [];
     let rubricScore = Number(c.rubric_score ?? 0);
+    let ranJudge = false;
 
     if (!checks) {
       try {
@@ -363,7 +353,7 @@ export async function runStage3And4(issueDate: string): Promise<Stage3And4Result
           out.reading_lists.length > 0 ? out.reading_lists : (c.reading_list_hints ?? []),
         );
         rubricScore = computeRubricScore(checks);
-        judgedCount += 1;
+        ranJudge = true;
       } catch (err) {
         console.warn("[frontier-v2] primary checklist failed for candidate", c.arxiv_id ?? c.id, err);
         checks = {
@@ -387,28 +377,44 @@ export async function runStage3And4(issueDate: string): Promise<Stage3And4Result
     const trackBonus = computeTrackBonus(topicId, readingListIds);
     const extNorm = normalizeSignalScore(Number(c.signal_score));
     const finalScore = Number((0.65 * extNorm + 0.35 * rubricScore + trackBonus).toFixed(2));
+    return {
+      ranJudge,
+      entry: {
+        cand: c,
+        topicId,
+        readingListIds,
+        rubricScore,
+        trackBonus,
+        finalScore,
+        fastTrack: ft.isFastTrack,
+        fastTrackReason: ft.reason,
+        disagreement: false,
+        checks,
+      },
+    };
+  });
 
-    scored.push({
-      cand: c,
-      topicId,
-      readingListIds,
-      rubricScore,
-      trackBonus,
-      finalScore,
-      fastTrack: ft.isFastTrack,
-      fastTrackReason: ft.reason,
-      disagreement: false,
-      checks,
-    });
-  }
+  const judgedCount = scoredResults.filter((r) => r.ranJudge).length;
+  const scored: Array<{
+    cand: TopCutCandidate;
+    topicId: string;
+    readingListIds: string[];
+    rubricScore: number;
+    trackBonus: number;
+    finalScore: number;
+    fastTrack: boolean;
+    fastTrackReason: string | null;
+    disagreement: boolean;
+    checks: RubricJudgeOutput["checks"];
+  }> = scoredResults.map((r) => r.entry);
 
-  // Sort by finalScore DESC, then run dual-model cross-check on boundary papers (indices 6..19)
+  // Sort by finalScore DESC, then run dual-model cross-check on boundary papers near the A/B threshold
   scored.sort((a, b) => b.finalScore - a.finalScore);
-  let disagreementCount = 0;
+  const boundarySlice = scored
+    .filter((item) => !item.fastTrack && item.finalScore >= 36 && item.finalScore <= 75)
+    .slice(0, 24);
 
-  const boundarySlice = scored.slice(5, 20);
-  for (const item of boundarySlice) {
-    if (item.fastTrack) continue;
+  const crossFlags = await mapWithConcurrency(boundarySlice, 4, async (item): Promise<boolean> => {
     const sections: ExtractedSections = item.cand.extracted_sections ?? {
       intro: (item.cand.abstract ?? "").slice(0, 2400),
       method: "",
@@ -422,20 +428,22 @@ export async function runStage3And4(issueDate: string): Promise<Stage3And4Result
         attemptTag: crossModel === judgeModel ? "cross-v2" : undefined,
       });
       const scoreB = computeRubricScore(cross.checks);
+      let disagreed = false;
       if (Math.abs(scoreB - item.rubricScore) > 25) {
         item.disagreement = true;
-        disagreementCount += 1;
+        disagreed = true;
       }
       item.rubricScore = Number(((item.rubricScore + scoreB) / 2).toFixed(2));
       const extNorm = normalizeSignalScore(Number(item.cand.signal_score));
       item.finalScore = Number((0.65 * extNorm + 0.35 * item.rubricScore + item.trackBonus).toFixed(2));
+      return disagreed;
     } catch {
-      // Keep primary rubric if secondary fails
+      return false;
     }
-  }
+  });
+  const disagreementCount = crossFlags.filter(Boolean).length;
 
-  // Final deterministic S / A / B tiering (ZERO hard deletion!)
-  // Pass 1 favors topic diversity (<=6 per topic); Pass 2 backfills remaining shortlist seats up to 15.
+  // Final deterministic S / A / B tiering per independent topic quota (S-tier Fast-Track is quota-free).
   scored.sort((a, b) => b.finalScore - a.finalScore);
   let fastTrackCount = 0;
   let shortlistCount = 0;
@@ -449,25 +457,16 @@ export async function runStage3And4(issueDate: string): Promise<Stage3And4Result
       fastTrackCount += 1;
       continue;
     }
+    const topicQuota = TOPIC_QUOTAS[item.topicId]?.shortlistMax ?? 5;
     const curTopicCnt = topicCounts.get(item.topicId) ?? 0;
     const isStrongEnough =
       item.finalScore >= 42 &&
       !(item.checks.is_pure_survey_or_opinion.value && item.checks.is_narrow_vertical_cv_or_domain.value);
-    if (isStrongEnough && shortlistCount < 15 && curTopicCnt < 6) {
+
+    if (isStrongEnough && curTopicCnt < topicQuota) {
       tierById.set(item.cand.id, { tierBucket: "shortlist", layer3Status: "shortlisted" });
       shortlistCount += 1;
       topicCounts.set(item.topicId, curTopicCnt + 1);
-    }
-  }
-
-  for (const item of scored) {
-    if (tierById.has(item.cand.id)) continue;
-    const isStrongEnough =
-      item.finalScore >= 42 &&
-      !(item.checks.is_pure_survey_or_opinion.value && item.checks.is_narrow_vertical_cv_or_domain.value);
-    if (isStrongEnough && shortlistCount < 15) {
-      tierById.set(item.cand.id, { tierBucket: "shortlist", layer3Status: "shortlisted" });
-      shortlistCount += 1;
     } else {
       tierById.set(item.cand.id, { tierBucket: "reserve", layer3Status: "redline_pass" });
       reserveCount += 1;

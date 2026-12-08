@@ -49,6 +49,7 @@ interface CandidateRow {
   tier_bucket?: string;
   rubric_checks?: Record<string, RubricCheckItem> | null;
   topic_id: string | null;
+  topic_hints?: string[] | null;
   reading_list_ids?: string[];
   fact_check_status?: string;
   fact_check_notes?: { issues?: Array<{ claim: string; problem: string }> } | null;
@@ -137,6 +138,7 @@ export default function AdminFrontierPage() {
   const { run, pending } = useAdminAction();
 
   const [tab, setTab] = useState<string>(searchParams.get("stage") || "fast_track");
+  const [selectedTopic, setSelectedTopic] = useState<string>("all");
   const [draftEdits, setDraftEdits] = useState<Record<number, { topicId: string; lists: string[]; tags: string[]; note: string }>>({});
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [rejectPopoverId, setRejectPopoverId] = useState<number | null>(null);
@@ -185,7 +187,7 @@ export default function AdminFrontierPage() {
     await run(
       "POST",
       "/api/admin/frontier/run",
-      { issueDate: data.activeDate, topLimit: 20 },
+      { issueDate: data.activeDate, topLimit: 80 },
       { success: `已完成 ${data.activeDate} v2.0 全部 5 阶段抓取、Checklist 核验与精读生成！`, label: "frontier-run" },
     );
   };
@@ -288,7 +290,7 @@ export default function AdminFrontierPage() {
       actions={actions}
     >
       <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Stat label="Stage 1 召回 / L2 Top 20" value={`${data.counts.total_l1} → ${data.counts.top20_l2}`} hint={`日期 ${data.activeDate}（CV ≤ 4）`} />
+        <Stat label="Stage 1 召回 / L2 分桶初筛" value={`${data.counts.total_l1} → ${data.counts.top20_l2}`} hint={`日期 ${data.activeDate}（10 类各 ≤ 8）`} />
         <Stat label="S 级直通 · Fast-Track" value={data.counts.fast_track_s} tone="ok" hint="硬共识直通，LLM 无权淘汰" />
         <Stat label="A 级候选 · B 级备用" value={`${data.counts.shortlist_a} · ${data.counts.reserve_b}`} hint="不硬删，随时从 B 级捞回" />
         <Stat
@@ -377,7 +379,53 @@ export default function AdminFrontierPage() {
         </Card>
       ) : (
         <div className="space-y-3">
-          {data.candidates.map((c) => {
+          {(() => {
+            const topicCounts = new Map<string, number>();
+            for (const c of data.candidates) {
+              const t = c.topic_id || c.topic_hints?.[0] || "unassigned";
+              topicCounts.set(t, (topicCounts.get(t) ?? 0) + 1);
+            }
+            const filteredCandidates =
+              selectedTopic === "all"
+                ? data.candidates
+                : data.candidates.filter((c) => (c.topic_id || c.topic_hints?.[0] || "unassigned") === selectedTopic);
+
+            return (
+              <>
+                <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-line bg-bg-subtle/60 p-2">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedTopic("all")}
+                    className={`cursor-pointer rounded-md px-2.5 py-1 text-[11.5px] font-medium transition ${
+                      selectedTopic === "all"
+                        ? "bg-accent text-white shadow-xs"
+                        : "border border-line bg-bg text-ink-3 hover:text-ink"
+                    }`}
+                  >
+                    全部 ({data.candidates.length})
+                  </button>
+                  {DEFAULT_TOPICS.map((t) => {
+                    const cnt = topicCounts.get(t.id) ?? 0;
+                    const active = selectedTopic === t.id;
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => setSelectedTopic(t.id)}
+                        className={`cursor-pointer rounded-md px-2.5 py-1 text-[11.5px] transition ${
+                          active
+                            ? "bg-accent font-medium text-white shadow-xs"
+                            : cnt > 0
+                              ? "border border-line bg-bg text-ink-2 hover:text-ink"
+                              : "border border-line/60 bg-bg/50 text-ink-4 hover:text-ink-3"
+                        }`}
+                      >
+                        {t.index} {t.labelZh} ({cnt})
+                      </button>
+                    );
+                  })}
+                </div>
+                {filteredCandidates.map((c) => {
             const edit = getEdit(c);
             const isExpanded = expandedId === c.id;
             const isRejectOpen = rejectPopoverId === c.id;
@@ -657,6 +705,16 @@ export default function AdminFrontierPage() {
               </Card>
             );
           })}
+                {filteredCandidates.length === 0 && (
+                  <Card>
+                    <div className="py-10 text-center text-[13px] text-ink-3">
+                      当前分档的「{DEFAULT_TOPICS.find((t) => t.id === selectedTopic)?.labelZh ?? selectedTopic}」分类下暂无论文，点击「全部」查看其它分类。
+                    </div>
+                  </Card>
+                )}
+              </>
+            );
+          })()}
         </div>
       )}
     </AdminPage>

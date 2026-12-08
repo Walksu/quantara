@@ -1,4 +1,6 @@
 import { sql } from "../db.ts";
+import { detectLabTier, inferPreliminaryTopic, TOPIC_QUOTAS } from "./taxonomy.ts";
+import { loadExcludedArxivIds } from "./recall-sources.ts";
 
 // Non-core vertical domain keywords to drop deterministically (0 LLM cost)
 const OFF_TOPIC_VERTICAL_PATTERNS: Array<{ label: string; re: RegExp }> = [
@@ -38,6 +40,7 @@ export interface SignalInput {
   xSTierHits?: number;
   hasCode: boolean;
   isTopLab: boolean;
+  labTier?: 0 | 1 | 2;
   githubStars: number;
 }
 
@@ -54,7 +57,14 @@ export function computeSignalScore(s: SignalInput): number {
   const xTerm = 18 * Math.log1p(Math.max(0, xWeight));
   const hfTerm = 15 * Math.log1p(Math.max(0, s.hfUpvotes));
   const codeTerm = s.hasCode ? 15 : 0;
-  const labTerm = s.isTopLab ? 15 : 0;
+  const labTerm =
+    s.labTier === 1
+      ? 22
+      : s.labTier === 2
+        ? 6
+        : s.isTopLab
+          ? 15
+          : 0;
   const extraTieBreaker =
     Math.min(8, Math.log1p(Math.max(0, s.alphaxivScore)) * 1.5) +
     Math.min(6, Math.log1p(Math.max(0, s.githubStars) / 25) * 2);
@@ -113,40 +123,54 @@ export interface Layer2Result {
   droppedByRule: number;
   cvCappedCount: number;
   topCutCount: number;
-  topCandidates: Array<{ id: number; arxivId: string | null; title: string; primaryCategory: string | null; signalScore: number; sourceTags: string[] }>;
+  topCandidates: Array<{
+    id: number;
+    arxivId: string | null;
+    title: string;
+    primaryCategory: string | null;
+    prelimTopic: string;
+    signalScore: number;
+    sourceTags: string[];
+  }>;
 }
 
-const MAX_PURE_CV_SEATS = 3;
-const MAX_RO_SEATS = 3;
-const MAX_CV_PLUS_RO_SEATS = 6;
+const MAX_MULTIMODAL_PURE_CV_SEATS = 4;
+const MAX_MULTIMODAL_RO_SEATS = 4;
 
 /**
- * Stage 2 (Layer 2): Deterministic Negative Rules + Co-Occurrence Scoring + Domain-Capped Top 20 Cutoff (0 LLM cost).
+ * Stage 2 (Layer 2): Deterministic Negative Rules + Co-Occurrence Scoring + 10-Topic Independent Bucket Cutoff (0 LLM cost).
  */
-export async function runLayer2Filter(issueDate: string, topLimit = 20): Promise<Layer2Result> {
-  const rows = await sql<{
-    id: number;
-    arxiv_id: string | null;
-    title: string;
-    abstract: string | null;
-    primary_category: string | null;
-    published_at: Date | null;
-    source_tags: string[];
-    hf_upvotes: number;
-    alphaxiv_score: number;
-    x_mentions: number;
-    x_weighted_score: number;
-    x_s_tier_hits: number;
-    has_code: boolean;
-    is_top_lab: boolean;
-    github_stars: number;
-  }[]>`
-    SELECT id, arxiv_id, title, abstract, primary_category, published_at,
-           source_tags, hf_upvotes, alphaxiv_score,
-           x_mentions, x_weighted_score, x_s_tier_hits, has_code, is_top_lab, github_stars
-    FROM frontier_candidates
-    WHERE issue_date = ${issueDate}::date
-  `;
+export async function runLayer2Filter(issueDate: string, topLimit = 80): Promise<Layer2Result> {
+  const [rows, excludedIds] = await Promise.all([
+    sql<{
+      id: number;
+      arxiv_id: string | null;
+      title: string;
+      abstract: string | null;
+      primary_category: string | null;
+      published_at: Date | null;
+      affiliations: string | null;
+      matched_labs: string[] | null;
+      topic_hints: string[] | null;
+      source_tags: string[];
+      hf_upvotes: number;
+      alphaxiv_score: number;
+      x_mentions: number;
+      x_weighted_score: number;
+      x_s_tier_hits: number;
+      has_code: boolean;
+      is_top_lab: boolean;
+      github_stars: number;
+    }[]>`
+      SELECT id, arxiv_id, title, abstract, primary_category, published_at,
+             affiliations, matched_labs, topic_hints,
+             source_tags, hf_upvotes, alphaxiv_score,
+             x_mentions, x_weighted_score, x_s_tier_hits, has_code, is_top_lab, github_stars
+      FROM frontier_candidates
+      WHERE issue_date = ${issueDate}::date
+    `,
+    loadExcludedArxivIds(issueDate),
+  ]);
 
   let droppedByRule = 0;
   const eligible: Array<{
@@ -154,33 +178,57 @@ export async function runLayer2Filter(issueDate: string, topLimit = 20): Promise
     arxivId: string | null;
     title: string;
     primaryCategory: string | null;
+    prelimTopic: string;
     signalScore: number;
     sourceTags: string[];
     pureCv: boolean;
-    isCvOrGr: boolean;
     isRo: boolean;
   }> = [];
 
   for (const r of rows) {
+    const tags = r.source_tags ?? [];
+    if (r.arxiv_id && excludedIds.has(r.arxiv_id)) {
+      droppedByRule += 1;
+      await sql`
+        UPDATE frontier_candidates
+        SET layer2_status = 'dropped_rule',
+            drop_reason = 'already_published_or_rejected',
+            updated_at = now()
+        WHERE id = ${r.id}
+      `;
+      continue;
+    }
+
     const verdict = evaluateDeterministicRule({
       title: r.title,
       abstract: r.abstract,
       primaryCategory: r.primary_category,
-      sourceTags: r.source_tags ?? [],
+      sourceTags: tags,
       arxivId: r.arxiv_id,
       hfUpvotes: r.hf_upvotes,
       publishedAt: r.published_at,
     });
 
+    const labDet = detectLabTier([r.affiliations ?? "", ...(r.matched_labs ?? [])].join(" "));
+    let labTier: 0 | 1 | 2 = labDet.labTier;
+    if (labTier === 0) {
+      if (tags.some((t) => t.startsWith("openalex:tier1-lab") || t.startsWith("lab-blog:"))) {
+        labTier = 1;
+      } else if (tags.some((t) => t.startsWith("openalex:tier2-uni"))) {
+        labTier = 2;
+      }
+    }
+
     const score = computeSignalScore({
-      sourceTags: r.source_tags ?? [],
+      sourceTags: tags,
       hfUpvotes: r.hf_upvotes,
       alphaxivScore: r.alphaxiv_score,
       xMentions: r.x_mentions,
       xWeightedScore: Number(r.x_weighted_score ?? 0),
       xSTierHits: r.x_s_tier_hits ?? 0,
       hasCode: r.has_code,
-      isTopLab: r.is_top_lab,
+      isTopLab: r.is_top_lab || labTier > 0,
+      labTier,
       githubStars: r.github_stars,
     });
 
@@ -195,15 +243,21 @@ export async function runLayer2Filter(issueDate: string, topLimit = 20): Promise
         WHERE id = ${r.id}
       `;
     } else {
+      const prelimTopic = inferPreliminaryTopic({
+        title: r.title,
+        abstract: r.abstract,
+        primaryCategory: r.primary_category,
+        topicHints: r.topic_hints,
+      });
       eligible.push({
         id: r.id,
         arxivId: r.arxiv_id,
         title: r.title,
         primaryCategory: r.primary_category,
+        prelimTopic,
         signalScore: score,
-        sourceTags: r.source_tags ?? [],
+        sourceTags: tags,
         pureCv: isPureVisionDemoCandidate(r.title, r.primary_category),
-        isCvOrGr: r.primary_category === "cs.CV" || r.primary_category === "cs.GR",
         isRo: r.primary_category === "cs.RO",
       });
     }
@@ -211,31 +265,35 @@ export async function runLayer2Filter(issueDate: string, topLimit = 20): Promise
 
   eligible.sort((a, b) => b.signalScore - a.signalScore);
 
-  // Domain Cap: max 3 pure CV seats, max 3 cs.RO seats, and max 6 combined CV/GR/RO seats in Top 20
-  // so >= 14 seats remain for cs.AI / cs.CL / cs.LG / cs.MA / cs.SE / stat.ML.
+  // Per-topic independent Stage 2 buckets (max stage2Max per topic, global hard cap topLimit).
+  // Pure CV / RO caps are scoped strictly inside the multimodal bucket so other tracks are untouched.
+  const bucketCounts = new Map<string, number>();
   const topSelected: typeof eligible = [];
-  let pureCvSeats = 0;
-  let roSeats = 0;
-  let cvPlusRoSeats = 0;
+  let multimodalPureCvSeats = 0;
+  let multimodalRoSeats = 0;
   let cvCappedCount = 0;
 
   for (const item of eligible) {
     if (topSelected.length >= topLimit) break;
-    if (item.pureCv && pureCvSeats >= MAX_PURE_CV_SEATS) {
-      cvCappedCount += 1;
-      continue;
+
+    const bucketCap = TOPIC_QUOTAS[item.prelimTopic]?.stage2Max ?? 8;
+    const curBucket = bucketCounts.get(item.prelimTopic) ?? 0;
+    if (curBucket >= bucketCap) continue;
+
+    if (item.prelimTopic === "multimodal") {
+      if (item.pureCv && multimodalPureCvSeats >= MAX_MULTIMODAL_PURE_CV_SEATS) {
+        cvCappedCount += 1;
+        continue;
+      }
+      if (item.isRo && multimodalRoSeats >= MAX_MULTIMODAL_RO_SEATS) {
+        cvCappedCount += 1;
+        continue;
+      }
+      if (item.pureCv) multimodalPureCvSeats += 1;
+      if (item.isRo) multimodalRoSeats += 1;
     }
-    if (item.isRo && roSeats >= MAX_RO_SEATS) {
-      cvCappedCount += 1;
-      continue;
-    }
-    if ((item.isCvOrGr || item.isRo) && cvPlusRoSeats >= MAX_CV_PLUS_RO_SEATS) {
-      cvCappedCount += 1;
-      continue;
-    }
-    if (item.pureCv) pureCvSeats += 1;
-    if (item.isRo) roSeats += 1;
-    if (item.isCvOrGr || item.isRo) cvPlusRoSeats += 1;
+
+    bucketCounts.set(item.prelimTopic, curBucket + 1);
     topSelected.push(item);
   }
 
@@ -272,6 +330,7 @@ export async function runLayer2Filter(issueDate: string, topLimit = 20): Promise
       arxivId: x.arxivId,
       title: x.title,
       primaryCategory: x.primaryCategory,
+      prelimTopic: x.prelimTopic,
       signalScore: x.signalScore,
       sourceTags: x.sourceTags,
     })),

@@ -877,16 +877,49 @@ async function mergeAndUpsertSignals(issueDate: string, allSignals: RecalledSign
  * Writes exclusively to frontier_candidates; never writes to news/dynamics sources or articles.
  */
 export async function runLayer1Recall(issueDate: string): Promise<Layer1Result> {
-  const [hfSignals, axSignals, pwcSignals, dbSignals, xRadar, ghSignals] = await Promise.all([
+  const {
+    loadExcludedArxivIds,
+    recallTopInstitutionsOpenAlex,
+    recallTier1LabBlogs,
+    recallNicheArxivTracks,
+  } = await import("./recall-sources.ts");
+
+  const [
+    hfSignals,
+    axSignals,
+    pwcSignals,
+    dbSignals,
+    xRadar,
+    ghSignals,
+    openAlexSignals,
+    blogSignals,
+    nicheArxivSignals,
+    excludedIds,
+  ] = await Promise.all([
     recallHuggingFaceDaily(issueDate),
     recallAlphaXiv(),
     recallPapersWithCodeAndScholarInbox(),
     recallQuantaraPaperSources(),
     recallXScholarRadar(issueDate),
     recallGitHubStarSurge(),
+    recallTopInstitutionsOpenAlex(issueDate),
+    recallTier1LabBlogs(issueDate),
+    recallNicheArxivTracks(issueDate),
+    loadExcludedArxivIds(issueDate),
   ]);
 
-  const allSignals = [...hfSignals, ...axSignals, ...pwcSignals, ...dbSignals, ...xRadar.signals, ...ghSignals];
+  const rawSignals = [
+    ...hfSignals,
+    ...axSignals,
+    ...pwcSignals,
+    ...dbSignals,
+    ...xRadar.signals,
+    ...ghSignals,
+    ...openAlexSignals,
+    ...blogSignals,
+    ...nicheArxivSignals,
+  ];
+  const allSignals = rawSignals.filter((s) => !s.arxivId || !excludedIds.has(s.arxivId));
   const { recalledTotal, upsertedCount } = await mergeAndUpsertSignals(issueDate, allSignals);
 
   return {

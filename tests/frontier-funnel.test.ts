@@ -15,10 +15,15 @@ import { isEligibleL1Candidate } from "../packages/backend/src/frontier/layer1-r
 import { sanitizeFactCheckResult } from "../packages/backend/src/frontier/verify.ts";
 import {
   buildPaperSlug,
+  detectLabTier,
   detectTopLabs,
   extractArxivIdsFromText,
+  FRONTIER_TOPICS,
+  inferPreliminaryTopic,
   isAffiliationAuthorDuplicate,
+  TOPIC_QUOTAS,
 } from "../packages/backend/src/frontier/taxonomy.ts";
+import { escapeInvalidBackslashesInStrings } from "../packages/backend/src/providers/llm.ts";
 
 test("extractArxivIdsFromText extracts canonical YYMM.NNNNN across arxiv, hf, alphaxiv", () => {
   const hay = `
@@ -283,4 +288,106 @@ test("sanitizeFactCheckResult drops leaked template placeholders and resets to p
   });
   assert.equal(realError.status, "flagged");
   assert.equal(realError.issues.length, 1);
+});
+
+test("TOPIC_QUOTAS enforces >= 5 shortlist papers and buffer >= shortlist across all 10 tracks", () => {
+  assert.equal(FRONTIER_TOPICS.length, 10);
+  for (const topic of FRONTIER_TOPICS) {
+    const quota = TOPIC_QUOTAS[topic.id];
+    assert.ok(quota, `missing quota for ${topic.id}`);
+    assert.ok(quota.shortlistMax >= 5, `${topic.id} shortlistMax should be >= 5`);
+    assert.ok(quota.stage2Max >= quota.shortlistMax, `${topic.id} stage2Max must cover shortlistMax`);
+  }
+});
+
+test("detectLabTier distinguishes Tier 1 frontier labs vs Tier 2 universities and weights computeSignalScore", () => {
+  const t1 = detectLabTier("OpenAI, Google DeepMind");
+  assert.equal(t1.labTier, 1);
+  assert.equal(t1.isTopLab, true);
+
+  const t2 = detectLabTier("Stanford University, MIT CSAIL");
+  assert.equal(t2.labTier, 2);
+  assert.equal(t2.isTopLab, true);
+
+  const t0 = detectLabTier("Unknown Regional College");
+  assert.equal(t0.labTier, 0);
+  assert.equal(t0.isTopLab, false);
+
+  const scoreT1 = computeSignalScore({
+    sourceTags: ["hf"],
+    hfUpvotes: 10,
+    alphaxivScore: 0,
+    xMentions: 0,
+    xWeightedScore: 0,
+    xSTierHits: 0,
+    hasCode: false,
+    isTopLab: true,
+    labTier: 1,
+    githubStars: 0,
+  });
+  const scoreT2 = computeSignalScore({
+    sourceTags: ["hf"],
+    hfUpvotes: 10,
+    alphaxivScore: 0,
+    xMentions: 0,
+    xWeightedScore: 0,
+    xSTierHits: 0,
+    hasCode: false,
+    isTopLab: true,
+    labTier: 2,
+    githubStars: 0,
+  });
+  assert.equal(scoreT1 - scoreT2, 16);
+});
+
+test("inferPreliminaryTopic routes niche tracks cleanly ahead of broad agent/training terms", () => {
+  assert.equal(
+    inferPreliminaryTopic({ title: "KV-Cache Compression for Long-Horizon Agent Memory", primaryCategory: "cs.CL" }),
+    "memory",
+  );
+  assert.equal(
+    inferPreliminaryTopic({ title: "Mechanistic Interpretability of Jailbreak Refusals", primaryCategory: "cs.AI" }),
+    "safety",
+  );
+  assert.equal(
+    inferPreliminaryTopic({ title: "Speculative Decoding with FP4 Quantization and FlashAttention", primaryCategory: "cs.LG" }),
+    "efficiency",
+  );
+  assert.equal(
+    inferPreliminaryTopic({ title: "SWE-Agent: Autonomous Bug Fixing at Repository Level", primaryCategory: "cs.SE" }),
+    "code",
+  );
+  assert.equal(
+    inferPreliminaryTopic({ title: "Arena Contamination Benchmark for LLM-as-a-Judge", primaryCategory: "cs.CL" }),
+    "evaluation",
+  );
+  assert.equal(
+    inferPreliminaryTopic({ title: "GRPO with Verifiable Rewards for Policy Optimization", primaryCategory: "cs.LG" }),
+    "reinforcement-learning",
+  );
+  assert.equal(
+    inferPreliminaryTopic({ title: "Test-Time Scaling via MCTS Chain-of-Thought Search", primaryCategory: "cs.AI" }),
+    "reasoning",
+  );
+  assert.equal(
+    inferPreliminaryTopic({ title: "OpenVLA: Vision-Language-Action World Model", primaryCategory: "cs.RO" }),
+    "multimodal",
+  );
+  assert.equal(
+    inferPreliminaryTopic({ title: "Scaling Laws for Muon Optimizer in Pretraining", primaryCategory: "cs.LG" }),
+    "training",
+  );
+  assert.equal(
+    inferPreliminaryTopic({ title: "Computer-Use Multi-Agent Orchestration Harness", primaryCategory: "cs.AI" }),
+    "agents",
+  );
+});
+
+test("escapeInvalidBackslashesInStrings rescues stray LaTeX escapes in JSON strings", () => {
+  const raw = String.raw`{"summary": "Gain of 12\% with $\alpha$ step and line1\nline2 \u0041"}`;
+  const repaired = escapeInvalidBackslashesInStrings(raw);
+  const parsed = JSON.parse(repaired) as { summary: string };
+  assert.ok(parsed.summary.includes("12\\%"));
+  assert.ok(parsed.summary.includes("\\alpha"));
+  assert.ok(parsed.summary.includes("line1\nline2 A"));
 });

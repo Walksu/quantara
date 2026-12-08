@@ -123,8 +123,50 @@ function extractJson(text: string): unknown {
   try {
     return JSON.parse(body);
   } catch {
-    return JSON.parse(escapeControlCharsInStrings(body));
+    const ctrlFixed = escapeControlCharsInStrings(body);
+    try {
+      return JSON.parse(ctrlFixed);
+    } catch {
+      return JSON.parse(escapeInvalidBackslashesInStrings(ctrlFixed));
+    }
   }
+}
+
+/** Escape stray backslashes (e.g., LaTeX like \alpha or \%) inside JSON strings. */
+export function escapeInvalidBackslashesInStrings(json: string): string {
+  let out = "";
+  let inString = false;
+  for (let i = 0; i < json.length; i += 1) {
+    const ch = json[i]!;
+    if (!inString) {
+      if (ch === '"') inString = true;
+      out += ch;
+      continue;
+    }
+    if (ch === '"') {
+      inString = false;
+      out += ch;
+      continue;
+    }
+    if (ch === "\\") {
+      const next = json[i + 1];
+      if (!next) {
+        out += "\\\\";
+        continue;
+      }
+      const isHex4 =
+        next === "u" && /^[0-9a-fA-F]{4}$/.test(json.slice(i + 2, i + 6));
+      if ('"\\/bfnrt'.includes(next) || isHex4) {
+        out += "\\" + next;
+        i += 1;
+      } else {
+        out += "\\\\";
+      }
+      continue;
+    }
+    out += ch;
+  }
+  return out;
 }
 
 /** Models sometimes emit raw newlines or tabs inside JSON strings (multi-line posts); escape only those. */

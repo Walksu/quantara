@@ -73,6 +73,203 @@ export function buildPaperSlug(title: string, arxivId: string): string {
   return `${base}-${idSlug}`.slice(0, 96);
 }
 
+export interface TopicQuotaConfig {
+  stage2Max: number;
+  shortlistMax: number;
+}
+
+export const TOPIC_QUOTAS: Record<string, TopicQuotaConfig> = {
+  "agents":                 { stage2Max: 8, shortlistMax: 5 },
+  "evaluation":             { stage2Max: 8, shortlistMax: 5 },
+  "training":               { stage2Max: 8, shortlistMax: 5 },
+  "reasoning":              { stage2Max: 8, shortlistMax: 5 },
+  "memory":                 { stage2Max: 8, shortlistMax: 5 },
+  "safety":                 { stage2Max: 8, shortlistMax: 5 },
+  "reinforcement-learning": { stage2Max: 8, shortlistMax: 5 },
+  "code":                   { stage2Max: 8, shortlistMax: 5 },
+  "efficiency":             { stage2Max: 8, shortlistMax: 5 },
+  "multimodal":             { stage2Max: 8, shortlistMax: 5 },
+};
+
+const TIER1_LAB_MATCHERS: Array<{ label: string; pattern: RegExp }> = [
+  { label: "OpenAI", pattern: /\bopenai\b/i },
+  { label: "Anthropic", pattern: /\banthropic\b/i },
+  { label: "Google DeepMind", pattern: /\b(google\s+deepmind|deepmind)\b/i },
+  { label: "Google Research", pattern: /\b(google\s+(?:research|ai|brain)|google\s+llc)\b/i },
+  { label: "Meta FAIR", pattern: /\b(meta\s+ai|meta\s+fair|fair\s+at\s+meta|facebook\s+ai\s+research)\b/i },
+  { label: "Microsoft Research", pattern: /\bmicrosoft(?:\s+research|\s+ai)?\b/i },
+  { label: "NVIDIA", pattern: /\bnvidia\b/i },
+  { label: "DeepSeek", pattern: /\b(deepseek-ai|deepseek\s+ai|deepseek\s+research|hangzhou\s+deepseek|@deepseek\.com)\b/i },
+  { label: "Alibaba Tongyi", pattern: /\b(alibaba(?:\s+group|\s+cloud|\s+damo)?|damo\s+academy|tongyi\s+lab|qwen\s+team|@alibaba-inc\.com)\b/i },
+  { label: "ByteDance Seed", pattern: /\b(bytedance(?:\s+seed)?|@bytedance\.com)\b/i },
+  { label: "Mistral AI", pattern: /\b(mistral\s+ai|@mistral\.ai)\b/i },
+  { label: "xAI", pattern: /\b(x\.ai|xai\s+(?:research|corp|team))\b/i },
+  { label: "Cohere", pattern: /\bcohere(?:\s+for\s+ai|\s+labs)?\b/i },
+  { label: "Moonshot AI", pattern: /\b(moonshot\s+ai|kimi\s+team|@moonshot\.cn)\b/i },
+  { label: "Zhipu AI", pattern: /\b(zhipu\s+ai|z\.ai|glm\s+team|@zhipuai\.cn)\b/i },
+  { label: "MiniMax", pattern: /\b(minimax\s+(?:ai|research)|minimaxi|@minimax\.(?:io|chat))\b/i },
+  { label: "AI2", pattern: /\b(allen\s+institute(?:\s+for\s+ai)?|\bai2\b)\b/i },
+  { label: "StepFun", pattern: /\bstepfun\b/i },
+  { label: "Sakana AI", pattern: /\bsakana\s+ai\b/i },
+  { label: "Physical Intelligence", pattern: /\bphysical\s+intelligence\b/i },
+  { label: "Tencent AI", pattern: /\b(tencent(?:\s+ai\s+lab|\s+hunyuan)?|hunyuan)\b/i },
+  { label: "Hugging Face", pattern: /\bhugging\s*face\b/i },
+  { label: "World Labs", pattern: /\bworld\s+labs\b/i },
+  { label: "Apple ML", pattern: /\bapple(?:\s+inc\.?|\s+ml|\s+machine\s+learning)\b/i },
+  { label: "AWS AI", pattern: /\b(amazon\s+web\s+services|aws\s+ai|amazon\s+science)\b/i },
+];
+
+const TIER2_UNI_MATCHERS: Array<{ label: string; pattern: RegExp }> = [
+  { label: "Stanford", pattern: /\bstanford(?:\s+university|\s+hai|\s+nlp)?\b/i },
+  { label: "MIT", pattern: /\b(mit\s+csail|massachusetts\s+institute\s+of\s+technology|\bmit\b)\b/i },
+  { label: "UC Berkeley", pattern: /\b(uc\s+berkeley|university\s+of\s+california,?\s*berkeley|bair|lmsys)\b/i },
+  { label: "CMU", pattern: /\b(carnegie\s+mellon|\bcmu\b)\b/i },
+  { label: "Tsinghua", pattern: /\btsinghua(?:\s+university)?\b/i },
+  { label: "Peking University", pattern: /\bpeking\s+university\b/i },
+  { label: "Cornell", pattern: /\bcornell(?:\s+university|\s+tech)?\b/i },
+  { label: "Princeton", pattern: /\bprinceton(?:\s+university)?\b/i },
+  { label: "UW", pattern: /\buniversity\s+of\s+washington\b/i },
+  { label: "NYU", pattern: /\b(new\s+york\s+university|\bnyu\b)\b/i },
+  { label: "UCLA", pattern: /\b(ucla|university\s+of\s+california,?\s*los\s+angeles)\b/i },
+  { label: "ETH Zurich", pattern: /\beth\s+z[uü]rich\b/i },
+  { label: "Oxford", pattern: /\buniversity\s+of\s+oxford\b/i },
+  { label: "Cambridge", pattern: /\buniversity\s+of\s+cambridge\b/i },
+  { label: "Shanghai AI Lab", pattern: /\bshanghai\s+ai\s+lab(?:oratory)?\b/i },
+  { label: "NUS / NTU", pattern: /\b(national\s+university\s+of\s+singapore|nanyang\s+technological\s+university)\b/i },
+  { label: "Georgia Tech", pattern: /\bgeorgia\s+(?:institute\s+of\s+technology|tech)\b/i },
+  { label: "KAIST", pattern: /\bkaist\b/i },
+];
+
+const PRELIM_TOPIC_RULES: Array<{ topicId: string; patterns: RegExp[]; priority: number }> = [
+  {
+    topicId: "memory",
+    priority: 10,
+    patterns: [
+      /\b(kv[\s-]?cache|key[\s-]?value\s+cache|episodic\s+memory|working\s+memory|long[\s-]?term\s+memory|agent(?:ic)?\s+memory)\b/i,
+      /\b(memory[\s-]?(?:bank|augmented|compression|consolidation|retrieval|retention|management|hierarchy)|stateful\s+rag|memgpt|context\s+compression|long[\s-]?context\s+memory)\b/i,
+    ],
+  },
+  {
+    topicId: "safety",
+    priority: 9,
+    patterns: [
+      /\b(ai\s+safety|alignment|mechanistic\s+interpretability|sparse\s+autoencoder|red[\s-]?team(?:ing)?|jailbreak(?:ing|s)?)\b/i,
+      /\b(guardrail|deceptive\s+alignment|reward\s+hacking|backdoor|data\s+poisoning|machine\s+unlearning|sycophancy|constitutional\s+ai|refusal\s+direction)\b/i,
+    ],
+  },
+  {
+    topicId: "efficiency",
+    priority: 8,
+    patterns: [
+      /\b(speculative\s+decod(?:ing|er)|quantiz(?:ation|ed|ing)|fp4|fp8|int4|sparse\s+attention|flashattention|linear\s+attention|pagedattention)\b/i,
+      /\b(token\s+prun(?:ing|e)|mixture[\s-]of[\s-]experts|moe\s+rout(?:ing|er)|model\s+distillation|cuda\s+kernel|triton\s+kernel|vllm|inference\s+(?:accelerat|throughput|latency)|sub[\s-]?quadratic)\b/i,
+    ],
+  },
+  {
+    topicId: "code",
+    priority: 7,
+    patterns: [
+      /\b(swe[\s-]?bench|swe[\s-]?agent|coding\s+agent|code\s+(?:generat|review|repair|completion)|program\s+synthesis|repository[\s-]?level)\b/i,
+      /\b(automated\s+program\s+repair|unit\s+test\s+generat|compiler\s+optim|pull\s+request|software\s+engineering|static\s+analysis|lean\s*4|formal\s+verif(?:ication|ying))\b/i,
+    ],
+  },
+  {
+    topicId: "evaluation",
+    priority: 6,
+    patterns: [
+      /\b(benchmark(?:ing|s)?|eval(?:uation)?\s+(?:suite|framework|protocol|harness)|leaderboard|data\s+contamination|elo\s+rating)\b/i,
+      /\b(capability\s+prob(?:ing|e)|llm[\s-]?as[\s-]?a[\s-]?judge|synthetic\s+eval|rubric[\s-]?based\s+eval|human\s+preference\s+benchmark)\b/i,
+    ],
+  },
+  {
+    topicId: "reinforcement-learning",
+    priority: 5,
+    patterns: [
+      /\b(grpo|ppo|rlvr|dpo|reinforce\+\+|reinforcement\s+learning|policy\s+optimization|verifiable\s+reward)\b/i,
+      /\b(process\s+reward\s+model|offline\s+rl|multi[\s-]?agent\s+rl|actor[\s-]critic|q[\s-]learning|reward\s+shaping)\b/i,
+    ],
+  },
+  {
+    topicId: "reasoning",
+    priority: 4,
+    patterns: [
+      /\b(test[\s-]?time\s+(?:compute|scaling)|chain[\s-]?of[\s-]?thought|tree\s+of\s+thoughts|monte\s+carlo\s+tree\s+search|mcts)\b/i,
+      /\b(mathematical\s+reasoning|math\s+olympiad|formal\s+math|theorem\s+prov(?:ing|er)|latent\s+reasoning|self[\s-]?consistency|arc[\s-]?agi)\b/i,
+    ],
+  },
+  {
+    topicId: "multimodal",
+    priority: 3,
+    patterns: [
+      /\b(vision[\s-]?language[\s-]?action|\bvla\b|multimodal|vision[\s-]?language|\bvlm\b|omni[\s-]?modal|audio[\s-]?visual)\b/i,
+      /\b(video\s+(?:generat|understand)|text[\s-]?to[\s-]?(?:image|video)|world\s+model|diffusion\s+transformer|embodied\s+vision)\b/i,
+    ],
+  },
+  {
+    topicId: "training",
+    priority: 2,
+    patterns: [
+      /\b(pretrain(?:ing|ed)|post[\s-]?training|scaling\s+law|supervised\s+fine[\s-]?tuning|\bsft\b|continual\s+pretraining)\b/i,
+      /\b(synthetic\s+(?:data|corpus)|data\s+curat|muon\s+optimizer|adamw|foundation\s+model\s+architecture|curriculum\s+learning)\b/i,
+    ],
+  },
+  {
+    topicId: "agents",
+    priority: 1,
+    patterns: [
+      /\b(autonomous\s+agent|tool[\s-]?use|function\s+calling|computer[\s-]?use|browser\s+agent|gui\s+agent|web\s+agent)\b/i,
+      /\b(multi[\s-]?agent|agentic\s+workflow|harness\s+engineering|orchestrat(?:ion|or)|planning\s+agent|deep\s+research)\b/i,
+    ],
+  },
+];
+
+/**
+ * Deterministic 0-LLM pre-classifier for Stage 2 per-topic bucket protection.
+ */
+export function inferPreliminaryTopic(input: {
+  title: string;
+  abstract?: string | null;
+  primaryCategory?: string | null;
+  topicHints?: string[] | null;
+}): string {
+  const title = input.title || "";
+  const abstract = input.abstract || "";
+  const hints = (input.topicHints ?? []).filter((h) => FRONTIER_TOPIC_MAP.has(h));
+  const hintSet = new Set(hints);
+
+  let bestTopic = "";
+  let bestScore = -1;
+  let bestPriority = -1;
+
+  for (const rule of PRELIM_TOPIC_RULES) {
+    let score = 0;
+    for (const re of rule.patterns) {
+      if (re.test(title)) score += 3;
+      if (re.test(abstract)) score += 1;
+    }
+    if (hintSet.has(rule.topicId)) score += 2.5;
+    if (rule.topicId === "code" && input.primaryCategory === "cs.SE") score += 2.5;
+    if (rule.topicId === "multimodal" && (input.primaryCategory === "cs.CV" || input.primaryCategory === "cs.GR" || input.primaryCategory === "cs.RO")) {
+      score += 1.5;
+    }
+
+    if (score > 0 && (score > bestScore || (score === bestScore && rule.priority > bestPriority))) {
+      bestScore = score;
+      bestPriority = rule.priority;
+      bestTopic = rule.topicId;
+    }
+  }
+
+  if (bestTopic) return bestTopic;
+  if (hints.length > 0) return hints[0]!;
+  if (input.primaryCategory === "cs.SE") return "code";
+  if (input.primaryCategory === "cs.CV" || input.primaryCategory === "cs.GR" || input.primaryCategory === "cs.RO") {
+    return "multimodal";
+  }
+  if (input.primaryCategory === "cs.CL") return "reasoning";
+  return "agents";
+}
+
 const TOP_LAB_MATCHERS: Array<{ label: string; pattern: RegExp }> = [
   { label: "Google DeepMind", pattern: /\b(google\s+deepmind|deepmind|google\s+research|google\s+brain)\b/i },
   { label: "OpenAI", pattern: /\b(openai|@openai\.com)\b/i },
@@ -132,13 +329,43 @@ export function isAffiliationAuthorDuplicate(affiliationText: string | null | un
 }
 
 /** Strict institutional affiliation matcher. Never pass raw paper abstract/body here. */
-export function detectTopLabs(affiliationText: string): { isTopLab: boolean; matchedLabs: string[] } {
-  if (!affiliationText) return { isTopLab: false, matchedLabs: [] };
-  const matched: string[] = [];
-  for (const m of TOP_LAB_MATCHERS) {
-    if (m.pattern.test(affiliationText)) matched.push(m.label);
+export function detectLabTier(affiliationText: string): {
+  isTopLab: boolean;
+  labTier: 0 | 1 | 2;
+  matchedLabs: string[];
+} {
+  if (!affiliationText) return { isTopLab: false, labTier: 0, matchedLabs: [] };
+  const matchedSet = new Set<string>();
+  let tier1Hit = false;
+  let tier2Hit = false;
+
+  for (const m of TIER1_LAB_MATCHERS) {
+    if (m.pattern.test(affiliationText)) {
+      matchedSet.add(m.label);
+      tier1Hit = true;
+    }
   }
-  return { isTopLab: matched.length > 0, matchedLabs: matched };
+  for (const m of TIER2_UNI_MATCHERS) {
+    if (m.pattern.test(affiliationText)) {
+      matchedSet.add(m.label);
+      tier2Hit = true;
+    }
+  }
+  for (const m of TOP_LAB_MATCHERS) {
+    if (m.pattern.test(affiliationText)) {
+      matchedSet.add(m.label);
+      if (!tier1Hit && !tier2Hit) tier2Hit = true;
+    }
+  }
+
+  const matchedLabs = [...matchedSet];
+  const labTier: 0 | 1 | 2 = tier1Hit ? 1 : tier2Hit ? 2 : 0;
+  return { isTopLab: matchedLabs.length > 0, labTier, matchedLabs };
+}
+
+export function detectTopLabs(affiliationText: string): { isTopLab: boolean; matchedLabs: string[] } {
+  const { isTopLab, matchedLabs } = detectLabTier(affiliationText);
+  return { isTopLab, matchedLabs };
 }
 
 export type ScholarTier = "S" | "A" | "B";

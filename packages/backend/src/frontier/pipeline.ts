@@ -6,6 +6,7 @@ import { runStage3And4, type Stage3And4Result } from "./judge.ts";
 import { generateStructuredDraftForCandidate } from "./write.ts";
 import { verifyCandidateFactuality } from "./verify.ts";
 import { ensureScholarWatchlist } from "./taxonomy.ts";
+import { mapWithConcurrency } from "./concurrency.ts";
 
 export interface FrontierPipelineResult {
   issueDate: string;
@@ -25,7 +26,7 @@ export interface FrontierPipelineResult {
  */
 export async function runFrontierPipeline(opts: { issueDate?: string; topLimit?: number; skipLlm?: boolean } = {}): Promise<FrontierPipelineResult> {
   const issueDate = opts.issueDate || beijingDate(Date.now());
-  const topLimit = opts.topLimit ?? 20;
+  const topLimit = opts.topLimit ?? 80;
 
   const stage1 = await runLayer1Recall(issueDate);
   const stage2 = await runLayer2Filter(issueDate, topLimit);
@@ -59,29 +60,33 @@ export async function runFrontierPipeline(opts: { issueDate?: string; topLimit?:
     ORDER BY (tier_bucket = 'fast_track') DESC, final_score DESC
   `;
 
-  let draftsGenerated = 0;
-  let verifiedCount = 0;
-  let flaggedCount = 0;
-
-  for (const row of needWrite) {
+  const stage5Results = await mapWithConcurrency(needWrite, 4, async (row) => {
+    let drafted = 0;
+    let verified = 0;
+    let flagged = 0;
     try {
       if (!row.has_draft) {
         const d = await generateStructuredDraftForCandidate(row.id);
-        if (d) draftsGenerated += 1;
+        if (d) drafted = 1;
       }
       if (row.fact_check_status === "pending") {
         const v = await verifyCandidateFactuality(row.id);
         if (v) {
-          verifiedCount += 1;
-          if (v.status === "flagged") flaggedCount += 1;
+          verified = 1;
+          if (v.status === "flagged") flagged = 1;
         }
       }
     } catch (err) {
       console.warn("[frontier-v2] stage5 write/verify skipped for candidate", row.id, err);
     }
-  }
+    return { drafted, verified, flagged };
+  });
 
-  const stage5 = { draftsGenerated, verifiedCount, flaggedCount };
+  const stage5 = {
+    draftsGenerated: stage5Results.reduce((s, r) => s + r.drafted, 0),
+    verifiedCount: stage5Results.reduce((s, r) => s + r.verified, 0),
+    flaggedCount: stage5Results.reduce((s, r) => s + r.flagged, 0),
+  };
 
   await sql`
     UPDATE frontier_issues
@@ -96,7 +101,7 @@ export async function runFrontierPipeline(opts: { issueDate?: string; topLimit?:
 export async function runFrontierXRadarJob(opts: { issueDate?: string } = {}) {
   const issueDate = opts.issueDate || beijingDate(Date.now());
   const xRadar = await runLayer1XRadarOnly(issueDate);
-  const layer2 = await runLayer2Filter(issueDate, 20);
+  const layer2 = await runLayer2Filter(issueDate, 80);
   return { issueDate, xRadar, layer2TopCut: layer2.topCutCount };
 }
 
