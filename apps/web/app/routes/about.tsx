@@ -1,0 +1,381 @@
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import { Link, useLoaderData } from "react-router";
+import type { SiteStats } from "@aihot/contracts/site";
+import { apiGet } from "../lib/api.server";
+import { shortSourceName } from "../lib/format";
+import { ABOUT, SITE, withSubject } from "@aihot/industry/site";
+import { organizationLd, pageMeta } from "../lib/seo";
+import { useLocale, localeFromPathname } from "../lib/i18n";
+import { Kicker } from "../components/ui/Kicker";
+import { buttonClass } from "../components/ui/Controls";
+import { IconArrowRight } from "../components/icons";
+import { SignalRiver, type RiverSource } from "../features/about/SignalRiver";
+
+/** Shared caches may keep this page for five minutes. */
+export function headers() {
+  return { "Cache-Control": "public, max-age=0, s-maxage=300, stale-while-revalidate=600" };
+}
+
+interface ContactSettings {
+  wechatQr: string | null;
+  feishuQr: string | null;
+  /** The maker's X avatar through the image proxy, when the site follows that account. */
+  makerAvatar?: string | null;
+}
+
+export async function loader({ request }: { request: Request }) {
+  const [contact, stats] = await Promise.all([
+    apiGet<ContactSettings>("/api/site/contact", { signal: request.signal }).catch((): ContactSettings => ({ wechatQr: null, feishuQr: null, makerAvatar: null })),
+    apiGet<SiteStats>("/api/site/stats", { signal: request.signal }).catch(() => null),
+  ]);
+  return { contact, stats };
+}
+
+export function meta({ location }: { location?: { pathname: string } } = {}) {
+  const isEn = location?.pathname ? localeFromPathname(location.pathname) === "en" : false;
+  return pageMeta({
+    title: isEn ? "About" : "关于",
+    description: isEn
+      ? `About ${SITE.name}: AI Industry Intelligence, Daily Briefs & Model Radar.`
+      : `关于${SITE.nameZh}：${SITE.description}`,
+    path: isEn ? "/en/about" : "/about",
+    image: "/og/pages/about.png",
+    jsonLd: organizationLd(),
+  });
+}
+
+const NO_SOURCES: RiverSource[] = [];
+
+/** 3.6 万 from ten thousand up, digits with separators below. */
+function figure(n: number, isEn: boolean): { value: string; unit: string } {
+  if (isEn) {
+    return n >= 10_000
+      ? { value: (n / 1_000).toFixed(1).replace(/\.0$/, ""), unit: "k" }
+      : { value: n.toLocaleString("en-US"), unit: "" };
+  }
+  return n >= 10_000
+    ? { value: (n / 10_000).toFixed(1).replace(/\.0$/, ""), unit: "万" }
+    : { value: n.toLocaleString("en-US"), unit: "" };
+}
+
+function Figure({ n, unit, isEn }: { n: number; unit: string; isEn: boolean }) {
+  const f = figure(n, isEn);
+  return (
+    <div className="flex items-baseline gap-1.5">
+      <span className="num text-[30px] font-black leading-none tracking-[-0.03em] text-ink xl:text-[36px]">{f.value}</span>
+      <span className="text-[13px] text-ink-3">
+        {f.unit}
+        {isEn && f.unit ? ` ${unit}` : unit}
+      </span>
+    </div>
+  );
+}
+
+const KIND_ORDER: Array<[string, string]> = [
+  ["x_search", "X"],
+  ["rss", "RSS"],
+  ["web_list", "网页"],
+  ["mp_account", "公众号"],
+  ["json_list", "接口"],
+];
+
+const KIND_ORDER_EN: Array<[string, string]> = [
+  ["x_search", "X"],
+  ["rss", "RSS"],
+  ["web_list", "Web"],
+  ["mp_account", "WeChat"],
+  ["json_list", "API"],
+];
+
+/**
+ * The stage columns' rules: one column on phones, two by two from sm, and from lg four in a row whose
+ * edges fall on the river's stage boundaries.
+ */
+const STAGE_CELL = [
+  "sm:pr-6 lg:pr-6",
+  "border-t sm:border-l sm:border-t-0 sm:pl-6 lg:px-6",
+  "border-t sm:pr-6 lg:border-l lg:border-t-0 lg:px-6",
+  "border-t sm:border-l sm:pl-6 lg:border-t-0 lg:px-6",
+];
+
+interface Stage {
+  no: string;
+  title: string;
+  figure: ReactNode;
+  text: string;
+  note: ReactNode;
+}
+
+function stagesOf(stats: SiteStats | null, isEn: boolean): Stage[] {
+  const order = isEn ? KIND_ORDER_EN : KIND_ORDER;
+  const kinds = stats ? order.filter(([k]) => stats.sourceKinds[k]).map(([k, label]) => `${label} ${stats.sourceKinds[k]}`).join(" · ") : null;
+  return [
+    {
+      no: "01",
+      title: isEn ? "Collect" : "采集",
+      figure: stats && <Figure n={stats.sources} unit={isEn ? "Sources" : "个信源"} isEn={isEn} />,
+      text: isEn
+        ? "Monitoring official blogs, media publications, X accounts, and RSS feeds; active feeds are scanned every 15 minutes."
+        : ABOUT.steps.collect,
+      note: kinds,
+    },
+    {
+      no: "02",
+      title: isEn ? "Index" : "收录",
+      figure: stats && <Figure n={stats.items} unit={isEn ? "Updates" : "条动态"} isEn={isEn} />,
+      text: isEn
+        ? "Every detected item is indexed and clustered into narrative events; hot ranking indexes are computed continuously."
+        : ABOUT.steps.store,
+      note: stats && (
+        isEn
+          ? <>Indexed {stats.day.collected.toLocaleString("en-US")} items in the past 24h</>
+          : <>过去 24 小时收进 {stats.day.collected.toLocaleString("en-US")} 条</>
+      ),
+    },
+    {
+      no: "03",
+      title: isEn ? "Curate" : "精选",
+      figure: stats && <Figure n={stats.selected} unit={isEn ? "Curated" : "条精选"} isEn={isEn} />,
+      text: isEn
+        ? "AI models evaluate industry relevance and depth, generating bilingual digests and key takeaways while eliminating spam and repetitive marketing."
+        : ABOUT.steps.select,
+      note: stats && (
+        isEn
+          ? <>{stats.day.selected} items curated in the past 24h</>
+          : <>过去 24 小时 {stats.day.selected} 条进了精选</>
+      ),
+    },
+    {
+      no: "04",
+      title: isEn ? "Publish" : "成刊",
+      figure: stats && <Figure n={stats.dailies} unit={isEn ? "Issues" : "期日报"} isEn={isEn} />,
+      text: isEn
+        ? "Daily edition at 08:00, Weekly Brief on Mondays, and Monthly Synthesis on the 1st. Push integrations available for Webhook/Feishu/Slack."
+        : ABOUT.steps.publish,
+      note: isEn ? "Subscribe via RSS, API, or MCP" : "也可以用 RSS、API、MCP 订阅",
+    },
+  ];
+}
+
+/** The maker's round avatar before the greeting; it steps aside if the image fails. */
+function MakerFace({ src }: { src: string }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return null;
+  return <img src={src} alt={`${ABOUT.maker?.name ?? ""}的头像`} width={48} height={48} onError={() => setFailed(true)} className="size-11 shrink-0 rounded-full bg-bg-sunk object-cover ring-1 ring-line xl:size-12" />;
+}
+
+function QrCard({ src, kind, title, note }: { src: string; kind: string; title: string; note: string }) {
+  return (
+    <figure className="card flex items-center gap-5 p-5">
+      <img src={src} alt={`${kind}二维码`} width={112} height={112} loading="lazy" className="size-[104px] shrink-0 rounded-tile border border-line bg-white object-contain p-1.5 sm:size-[112px]" />
+      <figcaption className="min-w-0">
+        <div className="text-[12px] text-ink-4">{kind}</div>
+        <div className="mt-1 text-[16px] font-semibold leading-snug text-ink">{title}</div>
+        <p className="mt-2 text-[13px] leading-[1.7] text-ink-3">{note}</p>
+      </figcaption>
+    </figure>
+  );
+}
+
+/** The optional maker block (ABOUT.maker): a greeting on the left, the contact codes that are set on the right. */
+function Maker({ maker, contact, isEn }: { maker: NonNullable<typeof ABOUT.maker>; contact: ContactSettings; isEn: boolean }) {
+  const codes = [
+    contact.wechatQr && maker.wechat ? <QrCard key="wechat" src={contact.wechatQr} kind={isEn ? "WeChat" : "微信公众号"} title={maker.wechat.title} note={maker.wechat.note} /> : null,
+    contact.feishuQr && maker.feishu ? <QrCard key="feishu" src={contact.feishuQr} kind={isEn ? "Feishu Group" : "飞书群"} title={maker.feishu.title} note={maker.feishu.note} /> : null,
+  ].filter(Boolean);
+  return (
+    <section aria-labelledby="maker" className="mt-20 grid gap-10 xl:mt-28 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-16">
+      <div>
+        <Kicker>{isEn ? "The Maker" : "做这个站的人"}</Kicker>
+        <h2 id="maker" className="mt-4 flex items-center gap-3.5 text-[26px] font-black leading-[1.3] tracking-[-0.02em] text-ink xl:gap-4 xl:text-[34px]">
+          {contact.makerAvatar && <MakerFace src={contact.makerAvatar} />}
+          <span>
+            {isEn ? "Hi, I'm " : "嗨，我是 "}<span className="whitespace-nowrap text-accent">{maker.name}</span>
+          </span>
+        </h2>
+        <div className="mt-5 space-y-4 text-[15.5px] leading-[1.9] text-ink-2 xl:text-[16.5px]">
+          {maker.greeting.map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+          <p className="text-ink-3">
+            {isEn ? (
+              <>
+                It's constantly improving. All changes are recorded in the{" "}
+                <Link to="/en/changelog" className="text-accent hover:underline">
+                  Changelog
+                </Link>
+                ; if you have ideas or encounter issues, let me know on the{" "}
+                <Link to="/en/feedback" className="text-accent hover:underline">
+                  Feedback Page
+                </Link>
+                .
+              </>
+            ) : (
+              <>
+                它一直在改，改了什么都写在
+                <Link to="/changelog" className="text-accent hover:underline">
+                  更新日志
+                </Link>
+                里；有想法、遇到问题，去
+                <Link to="/feedback" className="text-accent hover:underline">
+                  反馈页
+                </Link>
+                告诉我。
+              </>
+            )}
+          </p>
+        </div>
+      </div>
+      {codes.length > 0 && (
+        <div className="grid content-start gap-3">
+          <h3 className="text-[15px] font-semibold text-ink">
+            {isEn ? "Find it helpful? Welcome to join" : "如果觉得有点用，欢迎加入"}
+          </h3>
+          {codes}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** The latest 精选 under the river's paper; it moves on each time an item reaches the paper. */
+function Latest({ item, className = "", isEn }: { item: SiteStats["latest"][number] | undefined; className?: string; isEn: boolean }) {
+  if (!item) return null;
+  return (
+    <Link to={isEn ? `/en/items/${item.id}` : `/items/${item.id}`} prefetch="intent" className={`group block ${className}`}>
+      <span className="text-[11px] font-semibold tracking-[0.2em] text-accent">
+        {isEn ? "LATEST CURATION" : "最近精选"}
+      </span>
+      <span key={item.id} className="animate-fade-up mt-1.5 block">
+        <span className="line-clamp-2 text-[13.5px] font-semibold leading-[1.55] text-ink transition-colors group-hover:text-accent">{item.title}</span>
+        <span className="mt-1 block truncate text-[12px] text-ink-4">{shortSourceName(item.source)}</span>
+      </span>
+    </Link>
+  );
+}
+
+export default function AboutPage() {
+  const { contact, stats } = useLoaderData<typeof loader>();
+  const [focus, setFocus] = useState<number | null>(null);
+  const [at, setAt] = useState(0);
+  const shown = useRef(0);
+  const locale = useLocale();
+  const isEn = locale === "en";
+
+  const sources = useMemo(() => stats?.sampleSources ?? NO_SOURCES, [stats]);
+  const stages = useMemo(() => stagesOf(stats, isEn), [stats, isEn]);
+  const latest = stats?.latest ?? [];
+  // A pulse reaches the paper every second or so; the headline under it changes at most every 2.8s.
+  const onArrive = useCallback(() => {
+    const now = Date.now();
+    if (now - shown.current < 2800 || latest.length < 2) return;
+    shown.current = now;
+    setAt((i) => (i + 1) % latest.length);
+  }, [latest.length]);
+
+  return (
+    <div className="mx-auto max-w-[var(--page-max-reading)] pb-14 pt-6 lg:pt-3">
+      <header className="grid items-end gap-8 lg:grid-cols-[minmax(0,1fr)_auto]">
+        <div>
+          <Kicker>{isEn ? `About ${SITE.name}` : ABOUT.kicker}</Kicker>
+          <h1 className="mt-5 text-[34px] font-black leading-[1.18] tracking-[-0.03em] text-ink [text-wrap:balance] sm:text-[46px] xl:text-[56px] 2xl:text-[64px]">
+            {isEn ? "AI moves fast every single day," : ABOUT.headline[0]}
+            <br />
+            <span className="text-accent">{isEn ? "only a few signals truly matter." : ABOUT.headline[1]}</span>
+          </h1>
+          <p className="mt-5 max-w-[36em] text-[15.5px] leading-[1.85] text-ink-3 xl:text-[17px]">
+            {isEn ? (
+              <>
+                {SITE.name} tracks {stats ? <span className="num font-semibold text-ink">{stats.sources}</span> : "hundreds of"} intelligence feeds for you: scraping, clustering, evaluating, and curating, delivering an executive brief daily. Free and open.
+              </>
+            ) : (
+              ABOUT.lead.split("{sources}").map((part, i) => (
+                <span key={i}>
+                  {i > 0 && (stats ? <span className="num font-semibold text-ink">{stats.sources}</span> : "上百")}
+                  {part}
+                </span>
+              ))
+            )}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-3 lg:pb-2">
+          <Link to={isEn ? "/en" : "/"} prefetch="intent" className={buttonClass("primary", "lg")}>
+            {isEn ? "Today's Curations" : "看今天的精选"} <IconArrowRight size={15} />
+          </Link>
+          <Link to={isEn ? "/en/daily" : "/daily"} prefetch="intent" className={buttonClass("secondary", "lg")}>
+            {isEn ? "Read Daily Brief" : `读最新${withSubject("日报")}`}
+          </Link>
+        </div>
+      </header>
+
+      <section aria-labelledby="how" className="mt-10 xl:mt-14">
+        <h2 id="how" className="sr-only">
+          {isEn ? `How ${SITE.name} works` : `${SITE.nameZh}怎么工作`}
+        </h2>
+        <SignalRiver sources={sources} focus={focus} onArrive={onArrive} className="h-[230px] sm:h-[300px] lg:h-[360px] 2xl:h-[420px]">
+          <Latest item={latest[at]} isEn={isEn} className="absolute left-[75%] top-[calc(42%+42px)] hidden w-[25%] px-6 lg:block" />
+        </SignalRiver>
+        <p className="sr-only">
+          {isEn
+            ? "Diagram: Each stream represents an intelligence source; converging into event narratives, filtered by AI to produce the daily brief."
+            : `示意图：每条线是一个信源；线汇成一束束，代表同一件事的多篇报道；经过精选的闸门，只有少数几束通过，汇入每天的${withSubject("日报")}。`}
+        </p>
+        <Latest item={latest[at]} isEn={isEn} className="mt-2 border-t border-line pt-4 lg:hidden" />
+        <ol className="mt-4 grid grid-cols-1 border-t border-line-strong sm:grid-cols-2 lg:mt-0 lg:grid-cols-4">
+          {stages.map((s, i) => (
+            <li
+              key={s.no}
+              tabIndex={0}
+              onPointerEnter={() => setFocus(i)}
+              onPointerLeave={() => setFocus(null)}
+              onFocus={() => setFocus(i)}
+              onBlur={() => setFocus(null)}
+              className={`border-line py-6 outline-none transition-colors ${STAGE_CELL[i]} ${focus === i ? "bg-accent-softer" : ""}`}
+            >
+              <div className="flex items-baseline gap-2.5">
+                <span className="num text-[12px] font-bold tracking-[0.12em] text-accent">{s.no}</span>
+                <h3 className="text-[17px] font-bold text-ink">{s.title}</h3>
+              </div>
+              {s.figure && <div className="mt-4">{s.figure}</div>}
+              <p className="mt-3 text-[14px] leading-[1.8] text-ink-3">{s.text}</p>
+              {s.note && <p className="mt-3 text-[12px] text-ink-4">{s.note}</p>}
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      {ABOUT.maker && <Maker maker={ABOUT.maker} contact={contact} isEn={isEn} />}
+
+      <p className="mt-16 well rounded-card px-5 py-4 text-[13px] leading-[1.85] text-ink-3">
+        {isEn ? (
+          <>
+            {SITE.name} is an aggregation, digest, and reading index. Copyright of original articles belongs to original authors and publications. If you are a source publisher wishing to amend or delist content, please contact us via{" "}
+            <Link to="/en/feedback" className="text-accent hover:underline">
+              Feedback
+            </Link>
+            .
+          </>
+        ) : (
+          <>
+            {ABOUT.copyright}
+            <Link to="/feedback" className="text-accent hover:underline">
+              反馈页
+            </Link>
+            联系我们。
+          </>
+        )}
+      </p>
+
+      <footer className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5 text-[12.5px] text-ink-4">
+        <nav className="flex gap-5" aria-label={isEn ? "Terms and Privacy" : "规则与隐私"}>
+          <Link to={isEn ? "/en/terms" : "/terms"} className="transition-colors hover:text-accent">
+            {isEn ? "Terms of Use" : "使用规则"}
+          </Link>
+          <Link to={isEn ? "/en/privacy" : "/privacy"} className="transition-colors hover:text-accent">
+            {isEn ? "Privacy Policy" : "隐私说明"}
+          </Link>
+        </nav>
+      </footer>
+    </div>
+  );
+}

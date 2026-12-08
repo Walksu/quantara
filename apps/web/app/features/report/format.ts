@@ -1,0 +1,316 @@
+// Names, dates and grouping for daily, weekly and monthly reports.
+import type { ReportNavigationEntry, ReportKind } from "@aihot/contracts/site";
+import { beijingWeekday } from "../../lib/format";
+
+export const KINDS: ReportKind[] = ["daily", "weekly", "monthly"];
+export const KIND_PATH: Record<ReportKind, string> = { daily: "/daily", weekly: "/weekly", monthly: "/monthly" };
+export const KIND_LABEL: Record<ReportKind, string> = { daily: "日报", weekly: "周报", monthly: "月报" };
+export const KIND_LABEL_EN: Record<ReportKind, string> = { daily: "Daily", weekly: "Weekly", monthly: "Monthly" };
+
+export function kindFromPath(pathname: string): ReportKind {
+  if (pathname.startsWith("/weekly") || pathname.startsWith("/en/weekly")) return "weekly";
+  if (pathname.startsWith("/monthly") || pathname.startsWith("/en/monthly")) return "monthly";
+  return "daily";
+}
+
+export function reportPath(kind: ReportKind, key: string): string {
+  return `${KIND_PATH[kind]}/${key}`;
+}
+
+const pad = (n: number) => String(n).padStart(2, "0");
+const ymd = (d: Date) => `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const MONTH_NAMES_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const WEEKDAYS_SHORT_EN = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const WEEKDAYS_FULL_EN = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+
+/** Monday and Sunday (YYYY-MM-DD) of an ISO week key such as 2026-W38. */
+export function isoWeekRange(key: string): [string, string] {
+  const [y, w] = key.split("-W").map(Number) as [number, number];
+  const jan4 = new Date(Date.UTC(y, 0, 4));
+  const monday = new Date(jan4.getTime() - ((jan4.getUTCDay() + 6) % 7) * 86400000 + (w - 1) * 7 * 86400000);
+  return [ymd(monday), ymd(new Date(monday.getTime() + 6 * 86400000))];
+}
+
+/** First and last day of a month key such as 2026-08. */
+export function monthRange(key: string): [string, string] {
+  const [y, m] = key.split("-").map(Number) as [number, number];
+  return [`${key}-01`, ymd(new Date(Date.UTC(y, m, 0)))];
+}
+
+/** "这一天的 4 件 AI 大事" / "本周的 12 件 AI 大事" / "8 月的 20 件 AI 大事". */
+export function headline(kind: ReportKind, key: string, count: number, locale = "zh"): string {
+  if (locale === "en") {
+    if (kind === "daily") return `${count} Major AI Events on This Day`;
+    if (kind === "weekly") return `${count} Major AI Events This Week`;
+    const m = Number(key.slice(5, 7));
+    return `${count} Major AI Events in ${MONTH_NAMES[m - 1]}`;
+  }
+  if (kind === "daily") return `这一天的 ${count} 件 AI 大事`;
+  if (kind === "weekly") return `本周的 ${count} 件 AI 大事`;
+  return `${Number(key.slice(5, 7))} 月的 ${count} 件 AI 大事`;
+}
+
+/** "09.16" for a story inside a week or month. */
+export function shortDay(iso: string): string {
+  const d = new Date(Date.parse(iso) + 8 * 3600000);
+  return `${pad(d.getUTCMonth() + 1)}.${pad(d.getUTCDate())}`;
+}
+
+/** Month-day label of a daily key: "9月26日". */
+export function dayLabel(key: string): string {
+  return `${Number(key.slice(5, 7))}月${Number(key.slice(8, 10))}日`;
+}
+
+export interface ArchiveGroup {
+  id: string;
+  label: string;
+  entries: Array<ReportNavigationEntry & { short: string }>;
+}
+
+/**
+ * The archive column: days grouped by month, weeks by the month their Monday falls in ("第2周"),
+ * months by year. Newest first, as the index comes.
+ */
+export function archiveGroups(kind: ReportKind, index: ReportNavigationEntry[], locale = "zh"): ArchiveGroup[] {
+  const isEn = locale === "en";
+  const groups: ArchiveGroup[] = [];
+  const push = (id: string, label: string, e: ReportNavigationEntry & { short: string }) => {
+    const g = groups[groups.length - 1];
+    if (g && g.id === id) g.entries.push(e);
+    else groups.push({ id, label, entries: [e] });
+  };
+  if (kind === "weekly") {
+    const byMonth = new Map<string, string[]>();
+    for (const e of index) {
+      const m = isoWeekRange(e.key)[0].slice(0, 7);
+      byMonth.set(m, [...(byMonth.get(m) ?? []), e.key]);
+    }
+    for (const e of index) {
+      const m = isoWeekRange(e.key)[0].slice(0, 7);
+      const weeks = [...byMonth.get(m)!].sort();
+      const monthNum = Number(m.slice(5));
+      const label = isEn ? `${MONTH_NAMES[monthNum - 1]} ${m.slice(0, 4)}` : `${m.slice(0, 4)} 年 ${monthNum} 月`;
+      const short = isEn ? `W${weeks.indexOf(e.key) + 1}` : `第${weeks.indexOf(e.key) + 1}周`;
+      push(m, label, { ...e, short });
+    }
+    return groups;
+  }
+  for (const e of index) {
+    if (kind === "daily") {
+      const monthNum = Number(e.key.slice(5, 7));
+      const label = isEn ? `${MONTH_NAMES[monthNum - 1]} ${e.key.slice(0, 4)}` : `${e.key.slice(0, 4)} 年 ${monthNum} 月`;
+      const short = isEn ? `${Number(e.key.slice(8, 10))}` : `${Number(e.key.slice(8, 10))} 日`;
+      push(e.key.slice(0, 7), label, { ...e, short });
+    } else {
+      const label = isEn ? `${e.key.slice(0, 4)}` : `${e.key.slice(0, 4)} 年`;
+      const short = isEn ? `${MONTH_NAMES_SHORT[Number(e.key.slice(5, 7)) - 1]}` : `${Number(e.key.slice(5, 7))} 月`;
+      push(e.key.slice(0, 4), label, { ...e, short });
+    }
+  }
+  return groups;
+}
+
+/** An issue's mark in the archive column: a large number over a small word (a month's number stands alone). */
+export function archiveMark(kind: ReportKind, key: string, locale = "zh"): { big: string; small: string | null } {
+  const isEn = locale === "en";
+  if (kind === "daily") {
+    const day = new Date(`${key}T00:00:00+08:00`);
+    const wIdx = (day.getUTCDay() + 6) % 7;
+    const small = isEn ? WEEKDAYS_SHORT_EN[wIdx] : beijingWeekday(key).replace("星期", "周");
+    return { big: key.slice(8, 10), small };
+  }
+  if (kind === "weekly") {
+    const start = isoWeekRange(key)[0];
+    const small = isEn ? `From ${Number(start.slice(5, 7))}.${Number(start.slice(8, 10))}` : `${Number(start.slice(5, 7))}.${Number(start.slice(8, 10))} 起`;
+    return { big: key.slice(6), small };
+  }
+  return { big: key.slice(5, 7), small: null };
+}
+
+/** Short chip label for the phone switcher: "今天", "9月26日", "9月第2周", "8 月". */
+export function chipLabel(kind: ReportKind, key: string, index: ReportNavigationEntry[], today: string, locale = "zh"): string {
+  const isEn = locale === "en";
+  if (kind === "daily") return key === today ? (isEn ? "Today" : "今天") : (isEn ? `${MONTH_NAMES_SHORT[Number(key.slice(5, 7)) - 1]} ${Number(key.slice(8, 10))}` : dayLabel(key));
+  if (kind === "monthly") return isEn ? MONTH_NAMES_SHORT[Number(key.slice(5, 7)) - 1] : `${Number(key.slice(5, 7))} 月`;
+  const group = archiveGroups("weekly", index, locale).find((g) => g.entries.some((e) => e.key === key));
+  const entry = group?.entries.find((e) => e.key === key);
+  return group && entry ? (isEn ? `${MONTH_NAMES_SHORT[Number(group.id.slice(5)) - 1]} ${entry.short}` : `${Number(group.id.slice(5))}月${entry.short}`) : key;
+}
+
+/** "第 N 期": the issue's place in its series, counted from the first report that exists. */
+export function issueNumber(index: ReportNavigationEntry[], key: string): number | null {
+  const at = index.findIndex((e) => e.key === key);
+  return at < 0 ? null : index.length - at;
+}
+
+/** The masthead's date block: a large figure and two small lines beside it. */
+export function dateMark(kind: ReportKind, key: string, locale = "zh"): { figure: string; top: string; bottom: string } {
+  const isEn = locale === "en";
+  const year = key.slice(0, 4);
+  const day = new Date(`${key}T00:00:00+08:00`);
+  const wIdx = (day.getUTCDay() + 6) % 7;
+  if (kind === "daily") {
+    const m = Number(key.slice(5, 7));
+    const top = isEn ? `${MONTH_NAMES[m - 1]} ${year}` : `${year} 年 ${m} 月`;
+    const bottom = isEn ? WEEKDAYS_FULL_EN[wIdx] : beijingWeekday(key);
+    return { figure: key.slice(8, 10), top, bottom };
+  }
+  if (kind === "weekly") {
+    const [a, b] = isoWeekRange(key);
+    const top = isEn ? `Week ${Number(key.slice(6))}, ${year}` : `${year} 年第 ${Number(key.slice(6))} 周`;
+    const bottom = `${a.slice(5).replace("-", ".")} — ${b.slice(5).replace("-", ".")}`;
+    return { figure: key.slice(6), top, bottom };
+  }
+  const m = Number(key.slice(5, 7));
+  const top = year;
+  const bottom = isEn ? MONTH_NAMES[m - 1] : `${m} 月`;
+  return { figure: key.slice(5, 7), top, bottom };
+}
+
+/** When each kind comes out (F10), for the masthead. */
+export const EDITION: Record<ReportKind, string> = { daily: "每天 08:00 出刊", weekly: "每周一出刊", monthly: "每月 1 日出刊" };
+export const EDITION_EN: Record<ReportKind, string> = { daily: "Published daily at 08:00", weekly: "Published every Monday", monthly: "Published on 1st of month" };
+
+/** The masthead's figures, in the order a reader wants them; zero model releases is left out. */
+const METRICS_ZH: Array<[key: string, unit: string]> = [
+  ["totalEvents", "件大事"],
+  ["totalStories", "件大事"],
+  ["sourcesCount", "个来源"],
+  ["firstPartyEvents", "件一手发布"],
+  ["modelsReleased", "个新模型"],
+  ["selectedCount", "条精选"],
+  ["reportsCovered", "期日报"],
+];
+
+const METRICS_EN: Array<[key: string, unit: string]> = [
+  ["totalEvents", "Major Events"],
+  ["totalStories", "Major Events"],
+  ["sourcesCount", "Sources"],
+  ["firstPartyEvents", "First-Party"],
+  ["modelsReleased", "New Models"],
+  ["selectedCount", "Featured Items"],
+  ["reportsCovered", "Daily Issues"],
+];
+
+export function metricItems(metrics: Record<string, number>, locale = "zh"): Array<{ value: number; unit: string }> {
+  const list = locale === "en" ? METRICS_EN : METRICS_ZH;
+  return list.filter(([k]) => typeof metrics[k] === "number" && (k !== "modelsReleased" || metrics[k]! > 0)).map(([k, unit]) => ({ value: metrics[k]!, unit }));
+}
+
+/** "前一日 · 9月25日", "上一期 · 第 37 周", "下一期 · 7 月". */
+export function neighbourLabel(kind: ReportKind, key: string, direction: "prev" | "next", locale = "zh"): string {
+  const isEn = locale === "en";
+  if (kind === "daily") {
+    const m = Number(key.slice(5, 7));
+    const d = Number(key.slice(8, 10));
+    const dateStr = isEn ? `${MONTH_NAMES_SHORT[m - 1]} ${d}` : dayLabel(key);
+    const dirStr = direction === "prev" ? (isEn ? "Previous Day" : "前一日") : (isEn ? "Next Day" : "后一日");
+    return `${dirStr} · ${dateStr}`;
+  }
+  const which = direction === "prev" ? (isEn ? "Previous" : "上一期") : (isEn ? "Next" : "下一期");
+  return kind === "weekly"
+    ? `${which} · ${isEn ? `Week ${Number(key.slice(6))}` : `第 ${Number(key.slice(6))} 周`}`
+    : `${which} · ${isEn ? MONTH_NAMES[Number(key.slice(5, 7)) - 1] : `${Number(key.slice(5, 7))} 月`}`;
+}
+
+const CN = ["零", "一", "二", "三", "四", "五", "六", "七", "八", "九", "十"];
+/** Page numbers as a Chinese paper prints them: 1 → 一, 12 → 十二, 20 → 二十. */
+export function cnNumber(n: number): string {
+  if (n <= 10) return CN[n]!;
+  if (n < 20) return `十${CN[n - 10]}`;
+  return `${CN[Math.floor(n / 10)]}十${n % 10 ? CN[n % 10] : ""}`;
+}
+
+/** The line above the nameplate: "2026 年 9 月 26 日 · 星期六", "2026 年第 38 周 · 09.14 — 09.20", "2026 年 8 月". */
+export function dateLine(kind: ReportKind, key: string, locale = "zh"): string {
+  const isEn = locale === "en";
+  const m = dateMark(kind, key, locale);
+  if (kind === "daily") {
+    const day = Number(key.slice(8, 10));
+    const parts = m.top.split(" ");
+    return isEn ? `${m.bottom}, ${parts[0]} ${day}, ${parts[1]}` : `${m.top} ${day} 日 · ${m.bottom}`;
+  }
+  return kind === "weekly" ? `${m.top} · ${m.bottom}` : `${m.top} ${m.bottom}`;
+}
+
+/** What each kind is, under its nameplate. */
+export const MOTTO: Record<ReportKind, string> = { daily: "人工智能 · 每日要闻", weekly: "人工智能 · 每周综述", monthly: "人工智能 · 每月盘点" };
+export const MOTTO_EN: Record<ReportKind, string> = { daily: "AI · Daily Digest", weekly: "AI · Weekly Review", monthly: "AI · Monthly Roundup" };
+
+export interface PeriodCell {
+  key: string | null;
+  /** Hover text: "9月26日 · 第 158 期". */
+  label: string;
+  state: "current" | "issue" | "none" | "pad";
+}
+
+/** ISO week number of a date (YYYY-MM-DD). */
+function isoWeek(day: string): number {
+  const d = new Date(`${day}T00:00:00Z`);
+  const thursday = new Date(d.getTime() + (3 - ((d.getUTCDay() + 6) % 7)) * 86400000);
+  const jan1 = new Date(Date.UTC(thursday.getUTCFullYear(), 0, 1));
+  return Math.floor((thursday.getTime() - jan1.getTime()) / 86400000 / 7) + 1;
+}
+
+/**
+ * The dot grid beside the date in the masthead: the days of this issue's month (dailies, Monday first),
+ * the weeks of its year (weeklies) or the months of its year (monthlies), each marked as this issue,
+ * an issue that exists, or none.
+ */
+export function periodGrid(kind: ReportKind, key: string, index: ReportNavigationEntry[], locale = "zh"): { title: string; note: string; columns: number; heads: string[] | null; cells: PeriodCell[] } {
+  const isEn = locale === "en";
+  const exists = new Set(index.map((e) => e.key));
+  const cell = (k: string, name: string): PeriodCell => {
+    const n = issueNumber(index, k);
+    return {
+      key: k,
+      label: n
+        ? (isEn ? `${name} · Issue #${n}` : `${name} · 第 ${n} 期`)
+        : (isEn ? `${name} · Unreleased` : `${name} · 未出刊`),
+      state: k === key ? "current" : exists.has(k) ? "issue" : "none",
+    };
+  };
+  const count = (cells: PeriodCell[]) => cells.filter((c) => c.state === "issue" || c.state === "current").length;
+  const year = key.slice(0, 4);
+  if (kind === "daily") {
+    const m = Number(key.slice(5, 7));
+    const days = new Date(Date.UTC(Number(year), m, 0)).getUTCDate();
+    const lead = (new Date(Date.UTC(Number(year), m - 1, 1)).getUTCDay() + 6) % 7;
+    const cells: PeriodCell[] = [
+      ...Array.from({ length: lead }, (): PeriodCell => ({ key: null, label: "", state: "pad" })),
+      ...Array.from({ length: days }, (_, i) => cell(`${key.slice(0, 7)}-${pad(i + 1)}`, isEn ? `${MONTH_NAMES_SHORT[m - 1]} ${i + 1}` : `${m}月${i + 1}日`)),
+    ];
+    return {
+      title: isEn ? MONTH_NAMES[m - 1] : `${cnNumber(m)}月`,
+      note: isEn ? `${count(cells)} issues this month` : `本月 ${count(cells)} 期`,
+      columns: 7,
+      heads: isEn ? ["M", "T", "W", "T", "F", "S", "S"] : ["一", "二", "三", "四", "五", "六", "日"],
+      cells,
+    };
+  }
+  if (kind === "weekly") {
+    const weeks = isoWeek(`${year}-12-28`);
+    const cells = Array.from({ length: weeks }, (_, i) => {
+      const k = `${year}-W${pad(i + 1)}`;
+      const [a, b] = isoWeekRange(k);
+      return cell(k, isEn ? `Week ${i + 1} (${a.slice(5).replace("-", ".")}—${b.slice(5).replace("-", ".")})` : `第 ${i + 1} 周（${a.slice(5).replace("-", ".")}—${b.slice(5).replace("-", ".")})`);
+    });
+    return {
+      title: isEn ? `${year}` : `${year} 年`,
+      note: isEn ? `${count(cells)} issues this year` : `全年 ${count(cells)} 期`,
+      columns: 13,
+      heads: null,
+      cells,
+    };
+  }
+  const cells = Array.from({ length: 12 }, (_, i) => cell(`${year}-${pad(i + 1)}`, isEn ? MONTH_NAMES_SHORT[i] : `${i + 1} 月`));
+  return {
+    title: isEn ? `${year}` : `${year} 年`,
+    note: isEn ? `${count(cells)} issues this year` : `全年 ${count(cells)} 期`,
+    columns: 6,
+    heads: null,
+    cells,
+  };
+}

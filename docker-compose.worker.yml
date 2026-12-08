@@ -1,0 +1,55 @@
+# docker-compose.worker.yml
+# QUANTARA 100K DAU Architecture: Dedicated Worker Node Deployment
+# Usage on secondary/worker server:
+#   docker compose -f docker-compose.worker.yml up -d --build
+name: aihot-worker-node
+
+x-logging: &logging
+  logging:
+    driver: "json-file"
+    options:
+      max-size: "20m"
+      max-file: "3"
+
+services:
+  # Outbound proxy for overseas scraping (YouTube, X, RSS feeds)
+  proxy:
+    <<: *logging
+    image: metacubex/mihomo:latest
+    restart: unless-stopped
+    volumes:
+      - ./deploy/proxy:/root/.config/mihomo
+    command: ["-d", "/root/.config/mihomo"]
+
+  # Isolated background worker process
+  worker:
+    <<: *logging
+    build:
+      context: .
+      args:
+        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmmirror.com}
+    image: aihot-app
+    restart: unless-stopped
+    env_file: .env
+    command: ["node", "apps/worker/src/main.ts"]
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: ${DATABASE_URL:-postgres://aihot:aihot@primary-db-host:5432/aihot}
+      AIHOT_DATA_DIR: /data
+      EGRESS_PROXY_URL: http://proxy:7890
+      REDIS_URL: ${REDIS_URL:-}
+    cpus: ${WORKER_CPUS:-2.0}
+    mem_limit: ${WORKER_MEM_LIMIT:-1500m}
+    deploy:
+      resources:
+        limits:
+          cpus: ${WORKER_CPUS:-2.0}
+          memory: ${WORKER_MEM_LIMIT:-1500M}
+    volumes:
+      - data:/data
+      - ./yt-dlp:/usr/local/bin/yt-dlp:ro
+    depends_on:
+      - proxy
+
+volumes:
+  data: {}

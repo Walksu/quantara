@@ -1,0 +1,509 @@
+import { z } from "zod";
+import { sql } from "../db.ts";
+import { chatJson, markReceiptsCompleted } from "../providers/llm.ts";
+import { modelFor } from "../editorial/models.ts";
+import { enrichFrontierPaperAssets, type ExtractedSections } from "./arxiv-text.ts";
+import {
+  FRONTIER_READING_LISTS,
+  FRONTIER_TOPICS,
+  OFFICIAL_LAB_X_HANDLES,
+} from "./taxonomy.ts";
+
+const coerceBoolean = z.preprocess((val) => {
+  if (typeof val === "boolean") return val;
+  if (typeof val === "string") {
+    const clean = val.trim().toLowerCase();
+    if (["true", "yes", "1", "是"].includes(clean)) return true;
+    return false;
+  }
+  if (typeof val === "number") return val !== 0;
+  return Boolean(val);
+}, z.boolean());
+
+const CheckItemSchema = z.object({
+  value: coerceBoolean,
+  evidence: z.string().nullable().optional().transform((v) => v ?? ""),
+});
+
+export const RubricJudgeSchema = z.object({
+  topic: z.string(),
+  reading_lists: z.array(z.string()).default([]),
+  checks: z.object({
+    has_strong_baseline: CheckItemSchema,
+    has_ablation: CheckItemSchema,
+    has_quantitative_gain: CheckItemSchema,
+    has_reproducible_artifact: CheckItemSchema,
+    is_pure_survey_or_opinion: CheckItemSchema,
+    is_narrow_vertical_cv_or_domain: CheckItemSchema,
+  }),
+});
+
+export type RubricJudgeOutput = z.infer<typeof RubricJudgeSchema>;
+
+export function computeRubricScore(c: RubricJudgeOutput["checks"]): number {
+  let score = 25;
+  if (c.has_strong_baseline.value) score += 20;
+  if (c.has_ablation.value) score += 15;
+  if (c.has_quantitative_gain.value) score += 25;
+  if (c.has_reproducible_artifact.value) score += 15;
+  if (c.is_pure_survey_or_opinion.value) score -= 40;
+  if (c.is_narrow_vertical_cv_or_domain.value) score -= 30;
+  return Math.max(0, Math.min(100, score));
+}
+
+export function normalizeSignalScore(signalScore: number): number {
+  if (signalScore <= 0) return 0;
+  return Number(((100 * signalScore) / (signalScore + 55)).toFixed(2));
+}
+
+const CORE_BONUS_TOPICS = new Set([
+  "agents",
+  "reinforcement-learning",
+  "reasoning",
+  "evaluation",
+  "memory",
+  "code",
+]);
+
+export function computeTrackBonus(topicId: string, readingListIds: string[]): number {
+  let bonus = CORE_BONUS_TOPICS.has(topicId) ? 10 : 0;
+  if (readingListIds.includes("harness-engineering") || readingListIds.includes("self-improving-agents")) {
+    bonus += 5;
+  }
+  return bonus;
+}
+
+export function normalizeTopicId(raw: string): string {
+  const clean = raw.trim().toLowerCase();
+  const exact = FRONTIER_TOPICS.find(
+    (t) => t.id === clean || t.labelEn.toLowerCase() === clean,
+  );
+  if (exact) return exact.id;
+  const fuzzy = FRONTIER_TOPICS.find(
+    (t) => clean.includes(t.id) || clean.includes(t.labelEn.toLowerCase()),
+  );
+  return fuzzy?.id ?? "agents";
+}
+
+export function normalizeReadingListIds(raw: string[]): string[] {
+  const out: string[] = [];
+  for (const item of raw) {
+    const clean = item.trim().toLowerCase();
+    const matched = FRONTIER_READING_LISTS.find(
+      (r) => clean === r.id || clean.includes(r.labelEn.toLowerCase()) || clean.includes(r.id),
+    );
+    if (matched && !out.includes(matched.id)) out.push(matched.id);
+  }
+  return out.slice(0, 2);
+}
+
+export function detectFastTrack(c: {
+  x_s_tier_hits: number;
+  hf_rank: number | null;
+  alphaxiv_score: number;
+  x_mentions: number;
+  x_handles: string[];
+  is_top_lab: boolean;
+  source_tags: string[];
+}): { isFastTrack: boolean; reason: string | null } {
+  if ((c.x_s_tier_hits ?? 0) >= 3) {
+    return { isFastTrack: true, reason: `≥3位S级X学者独立提及 (${c.x_s_tier_hits})` };
+  }
+  if (c.hf_rank !== null && c.hf_rank <= 5 && ((c.alphaxiv_score ?? 0) > 0 || (c.x_mentions ?? 0) > 0)) {
+    return { isFastTrack: true, reason: `HF Daily Top ${c.hf_rank} + 跨源共现` };
+  }
+  const hasOfficialX = (c.x_handles ?? []).some((h) => OFFICIAL_LAB_X_HANDLES.has(h.toLowerCase()));
+  if (hasOfficialX && c.is_top_lab) {
+    return { isFastTrack: true, reason: "顶级实验室官方账号一手发布" };
+  }
+  return { isFastTrack: false, reason: null };
+}
+
+interface TopCutCandidate {
+  id: number;
+  arxiv_id: string | null;
+  title: string;
+  authors: string | null;
+  affiliations: string | null;
+  abstract: string | null;
+  pdf_url: string | null;
+  github_url: string | null;
+  code_url: string | null;
+  hf_model_url: string | null;
+  project_url: string | null;
+  first_page_image_url: string | null;
+  extracted_sections: ExtractedSections | null;
+  source_tags: string[];
+  hf_upvotes: number;
+  hf_rank: number | null;
+  alphaxiv_score: number;
+  x_mentions: number;
+  x_handles: string[];
+  x_s_tier_hits: number;
+  topic_hints: string[];
+  reading_list_hints: string[];
+  has_code: boolean;
+  is_top_lab: boolean;
+  matched_labs: string[];
+  signal_score: number;
+  rubric_checks: RubricJudgeOutput["checks"] | null;
+  rubric_score: number;
+  topic_id: string | null;
+  reading_list_ids: string[];
+}
+
+async function runSingleChecklistPass(
+  c: TopCutCandidate,
+  sections: ExtractedSections,
+  opts: { model: string; purpose: string; attemptTag?: string },
+): Promise<RubricJudgeOutput> {
+  const topicsList = FRONTIER_TOPICS.map((t) => `${t.labelEn} (${t.id}): ${t.description}`).join("\n");
+  const system = `You are an objective AI research auditor running an atomic 6-item binary fact verification on ONE paper.
+Rules:
+- Answer each boolean strictly from the extracted paper text below. Do NOT guess or inflate.
+- "value" MUST always be a JSON boolean (true or false). Put "Not found in excerpt" ONLY in "evidence", NEVER in "value".
+- Cite a concise verbatim evidence snippet (or "Not found in excerpt") in "evidence".
+- Classify "topic" into the single MOST SPECIFIC id from below (use "multimodal" for VLA/video/vision, "safety" for alignment/security/guardrails, "efficiency" for distillation/speculative decoding/speedup, "evaluation" for benchmarks, "reinforcement-learning" for RL/GRPO/PPO, "reasoning" for CoT/search/math, "training" for pretraining/data/optimizers; reserve "agents" strictly for core agent planning/tool-use/harness work):
+${topicsList}
+- Classify "reading_lists" (0-2 items) from: "Harness Engineering", "Self-Improving Agents", "Hacker Papers".
+
+Return valid JSON:
+{
+  "topic": "<one topic id above, e.g. multimodal>",
+  "reading_lists": [],
+  "checks": {
+    "has_strong_baseline": { "value": true, "evidence": "..." },
+    "has_ablation": { "value": false, "evidence": "Not found in excerpt" },
+    "has_quantitative_gain": { "value": true, "evidence": "... (include numbers if true)" },
+    "has_reproducible_artifact": { "value": false, "evidence": "Not found in excerpt" },
+    "is_pure_survey_or_opinion": { "value": false, "evidence": "Not found in excerpt" },
+    "is_narrow_vertical_cv_or_domain": { "value": false, "evidence": "Not found in excerpt" }
+  }
+}`;
+
+  const user = `Title: ${c.title}
+Affiliations: ${c.affiliations || "Unknown"}
+Known Code URL: ${c.code_url || c.github_url || "None"} | HF Model: ${c.hf_model_url || "None"}
+X Topic Hints: ${(c.topic_hints ?? []).join(", ") || "None"} | List Hints: ${(c.reading_list_hints ?? []).join(", ") || "None"}
+
+[Abstract]
+${(c.abstract ?? "").slice(0, 1600)}
+
+[Introduction]
+${sections.intro.slice(0, 2200)}
+
+[Method]
+${sections.method.slice(0, 2000)}
+
+[Experiments & Results]
+${sections.experiments.slice(0, 2600)}
+
+[Limitations / Conclusion]
+${sections.limitations.slice(0, 1000)}`;
+
+  const res = await chatJson({
+    model: opts.model,
+    purpose: opts.purpose,
+    subject: `frontier:judge:${c.arxiv_id ?? c.id}`,
+    promptVersion: "frontier-checklist-v2",
+    system,
+    user,
+    schema: RubricJudgeSchema,
+    temperature: opts.attemptTag ? 0.25 : 0.1,
+    attemptTag: opts.attemptTag,
+  });
+  await markReceiptsCompleted([res.receiptId]);
+
+  // Deterministic override for artifact availability
+  if (c.has_code || c.code_url || c.hf_model_url) {
+    res.data.checks.has_reproducible_artifact = {
+      value: true,
+      evidence: c.code_url || c.github_url || c.hf_model_url || "Verified code/model link in Stage 1/3",
+    };
+  }
+  return res.data;
+}
+
+export interface Stage3And4Result {
+  issueDate: string;
+  enrichedCount: number;
+  judgedCount: number;
+  fastTrackCount: number;
+  shortlistCount: number;
+  reserveCount: number;
+  disagreementCount: number;
+}
+
+/**
+ * Runs Stage 3 (Asset Enrichment: PDF Page 1 WebP + 4-Section Slicing + Strict Affiliations)
+ * and Stage 4 (Fast-Track Bypass + 6-Boolean Checklist + Boundary Dual-Model Cross-Check + S/A/B Tiers).
+ */
+export async function runStage3And4(issueDate: string): Promise<Stage3And4Result> {
+  const rows = await sql<TopCutCandidate[]>`
+    SELECT id, arxiv_id, title, authors, affiliations, abstract, pdf_url,
+           github_url, code_url, hf_model_url, project_url,
+           first_page_image_url, extracted_sections,
+           source_tags, hf_upvotes, hf_rank, alphaxiv_score,
+           x_mentions, x_handles, x_s_tier_hits, topic_hints, reading_list_hints,
+           has_code, is_top_lab, matched_labs, signal_score,
+           rubric_checks, rubric_score, topic_id, reading_list_ids
+    FROM frontier_candidates
+    WHERE issue_date = ${issueDate}::date AND layer2_status = 'top_cut'
+    ORDER BY signal_score DESC
+  `;
+
+  if (rows.length === 0) {
+    return {
+      issueDate,
+      enrichedCount: 0,
+      judgedCount: 0,
+      fastTrackCount: 0,
+      shortlistCount: 0,
+      reserveCount: 0,
+      disagreementCount: 0,
+    };
+  }
+
+  let enrichedCount = 0;
+  for (const c of rows) {
+    if (c.extracted_sections && c.first_page_image_url) continue;
+    if (!c.arxiv_id) continue;
+    const pdfUrl = c.pdf_url || `https://arxiv.org/pdf/${c.arxiv_id}`;
+    try {
+      const assets = await enrichFrontierPaperAssets({
+        arxivId: c.arxiv_id,
+        pdfUrl,
+        authors: c.authors,
+        existingAbstract: c.abstract,
+        existingAffiliations: c.affiliations,
+        existingCodeUrl: c.code_url || c.github_url,
+      });
+
+      c.extracted_sections = assets.sections;
+      c.first_page_image_url = assets.firstPageImageUrl ?? c.first_page_image_url;
+      c.affiliations = assets.affiliations ?? c.affiliations;
+      c.matched_labs = assets.matchedLabs.length > 0 ? assets.matchedLabs : c.matched_labs;
+      c.is_top_lab = c.matched_labs.length > 0;
+      c.code_url = assets.codeUrl ?? c.code_url;
+      c.hf_model_url = assets.hfModelUrl ?? c.hf_model_url;
+      c.project_url = assets.projectUrl ?? c.project_url;
+      if (c.code_url) c.has_code = true;
+      enrichedCount += 1;
+
+      await sql`
+        UPDATE frontier_candidates
+        SET abstract = COALESCE(${assets.abstract}, abstract),
+            affiliations = ${c.affiliations},
+            matched_labs = ${c.matched_labs},
+            is_top_lab = ${c.is_top_lab},
+            extracted_sections = ${sql.json(assets.sections as never)},
+            intro_text = ${assets.sections.intro.slice(0, 3800)},
+            fulltext_source = ${assets.fulltextSource},
+            first_page_image_url = ${c.first_page_image_url},
+            code_url = ${c.code_url},
+            github_url = COALESCE(github_url, ${c.code_url}),
+            hf_model_url = ${c.hf_model_url},
+            project_url = ${c.project_url},
+            has_code = ${c.has_code},
+            updated_at = now()
+        WHERE id = ${c.id}
+      `;
+    } catch (err) {
+      console.warn("[frontier-v2] stage3 asset enrichment skipped for candidate", c.arxiv_id ?? c.id, err);
+    }
+  }
+
+  const judgeModel = await modelFor("frontierJudge");
+  const crossModel = await modelFor("frontierCrossCheck");
+
+  let judgedCount = 0;
+  const scored: Array<{
+    cand: TopCutCandidate;
+    topicId: string;
+    readingListIds: string[];
+    rubricScore: number;
+    trackBonus: number;
+    finalScore: number;
+    fastTrack: boolean;
+    fastTrackReason: string | null;
+    disagreement: boolean;
+    checks: RubricJudgeOutput["checks"];
+  }> = [];
+
+  for (const c of rows) {
+    const sections: ExtractedSections = c.extracted_sections ?? {
+      intro: (c.abstract ?? "").slice(0, 2400),
+      method: "",
+      experiments: "",
+      limitations: "",
+    };
+
+    let checks = c.rubric_checks;
+    let topicId = c.topic_id ? normalizeTopicId(c.topic_id) : "";
+    let readingListIds = c.reading_list_ids ?? [];
+    let rubricScore = Number(c.rubric_score ?? 0);
+
+    if (!checks) {
+      try {
+        const out = await runSingleChecklistPass(c, sections, {
+          model: judgeModel,
+          purpose: "frontier_judge",
+        });
+        checks = out.checks;
+        topicId = normalizeTopicId(out.topic);
+        readingListIds = normalizeReadingListIds(
+          out.reading_lists.length > 0 ? out.reading_lists : (c.reading_list_hints ?? []),
+        );
+        rubricScore = computeRubricScore(checks);
+        judgedCount += 1;
+      } catch (err) {
+        console.warn("[frontier-v2] primary checklist failed for candidate", c.arxiv_id ?? c.id, err);
+        checks = {
+          has_strong_baseline: { value: false, evidence: "Audit fallback" },
+          has_ablation: { value: false, evidence: "Audit fallback" },
+          has_quantitative_gain: { value: false, evidence: "Audit fallback" },
+          has_reproducible_artifact: {
+            value: Boolean(c.has_code || c.code_url || c.hf_model_url),
+            evidence: c.code_url || c.github_url || c.hf_model_url || "Audit fallback",
+          },
+          is_pure_survey_or_opinion: { value: false, evidence: "Audit fallback" },
+          is_narrow_vertical_cv_or_domain: { value: false, evidence: "Audit fallback" },
+        };
+        topicId = normalizeTopicId(c.topic_hints?.[0] || "agents");
+        readingListIds = normalizeReadingListIds(c.reading_list_hints ?? []);
+        rubricScore = computeRubricScore(checks);
+      }
+    }
+
+    const ft = detectFastTrack(c);
+    const trackBonus = computeTrackBonus(topicId, readingListIds);
+    const extNorm = normalizeSignalScore(Number(c.signal_score));
+    const finalScore = Number((0.65 * extNorm + 0.35 * rubricScore + trackBonus).toFixed(2));
+
+    scored.push({
+      cand: c,
+      topicId,
+      readingListIds,
+      rubricScore,
+      trackBonus,
+      finalScore,
+      fastTrack: ft.isFastTrack,
+      fastTrackReason: ft.reason,
+      disagreement: false,
+      checks,
+    });
+  }
+
+  // Sort by finalScore DESC, then run dual-model cross-check on boundary papers (indices 6..19)
+  scored.sort((a, b) => b.finalScore - a.finalScore);
+  let disagreementCount = 0;
+
+  const boundarySlice = scored.slice(5, 20);
+  for (const item of boundarySlice) {
+    if (item.fastTrack) continue;
+    const sections: ExtractedSections = item.cand.extracted_sections ?? {
+      intro: (item.cand.abstract ?? "").slice(0, 2400),
+      method: "",
+      experiments: "",
+      limitations: "",
+    };
+    try {
+      const cross = await runSingleChecklistPass(item.cand, sections, {
+        model: crossModel,
+        purpose: "frontier_cross_check",
+        attemptTag: crossModel === judgeModel ? "cross-v2" : undefined,
+      });
+      const scoreB = computeRubricScore(cross.checks);
+      if (Math.abs(scoreB - item.rubricScore) > 25) {
+        item.disagreement = true;
+        disagreementCount += 1;
+      }
+      item.rubricScore = Number(((item.rubricScore + scoreB) / 2).toFixed(2));
+      const extNorm = normalizeSignalScore(Number(item.cand.signal_score));
+      item.finalScore = Number((0.65 * extNorm + 0.35 * item.rubricScore + item.trackBonus).toFixed(2));
+    } catch {
+      // Keep primary rubric if secondary fails
+    }
+  }
+
+  // Final deterministic S / A / B tiering (ZERO hard deletion!)
+  // Pass 1 favors topic diversity (<=6 per topic); Pass 2 backfills remaining shortlist seats up to 15.
+  scored.sort((a, b) => b.finalScore - a.finalScore);
+  let fastTrackCount = 0;
+  let shortlistCount = 0;
+  let reserveCount = 0;
+  const topicCounts = new Map<string, number>();
+  const tierById = new Map<number, { tierBucket: "fast_track" | "shortlist" | "reserve"; layer3Status: "shortlisted" | "redline_pass" }>();
+
+  for (const item of scored) {
+    if (item.fastTrack) {
+      tierById.set(item.cand.id, { tierBucket: "fast_track", layer3Status: "shortlisted" });
+      fastTrackCount += 1;
+      continue;
+    }
+    const curTopicCnt = topicCounts.get(item.topicId) ?? 0;
+    const isStrongEnough =
+      item.finalScore >= 42 &&
+      !(item.checks.is_pure_survey_or_opinion.value && item.checks.is_narrow_vertical_cv_or_domain.value);
+    if (isStrongEnough && shortlistCount < 15 && curTopicCnt < 6) {
+      tierById.set(item.cand.id, { tierBucket: "shortlist", layer3Status: "shortlisted" });
+      shortlistCount += 1;
+      topicCounts.set(item.topicId, curTopicCnt + 1);
+    }
+  }
+
+  for (const item of scored) {
+    if (tierById.has(item.cand.id)) continue;
+    const isStrongEnough =
+      item.finalScore >= 42 &&
+      !(item.checks.is_pure_survey_or_opinion.value && item.checks.is_narrow_vertical_cv_or_domain.value);
+    if (isStrongEnough && shortlistCount < 15) {
+      tierById.set(item.cand.id, { tierBucket: "shortlist", layer3Status: "shortlisted" });
+      shortlistCount += 1;
+    } else {
+      tierById.set(item.cand.id, { tierBucket: "reserve", layer3Status: "redline_pass" });
+      reserveCount += 1;
+    }
+  }
+
+  for (const item of scored) {
+    const decision = tierById.get(item.cand.id)!;
+    const tierBucket = decision.tierBucket;
+    const layer3Status = decision.layer3Status;
+
+    await sql`
+      UPDATE frontier_candidates
+      SET topic_id = ${item.topicId},
+          reading_list_ids = ${item.readingListIds},
+          rubric_checks = ${sql.json(item.checks as never)},
+          rubric_score = ${item.rubricScore},
+          track_bonus = ${item.trackBonus},
+          final_score = ${item.finalScore},
+          is_fast_track = ${item.fastTrack},
+          fast_track_reason = ${item.fastTrackReason},
+          has_model_disagreement = ${item.disagreement},
+          tier_bucket = ${tierBucket},
+          layer3_status = ${layer3Status},
+          updated_at = now()
+      WHERE id = ${item.cand.id}
+    `;
+  }
+
+  await sql`
+    UPDATE frontier_issues
+    SET shortlist_count = ${fastTrackCount + shortlistCount},
+        status = CASE WHEN status IN ('collecting', 'screened') THEN 'ready_for_review' ELSE status END,
+        updated_at = now()
+    WHERE issue_date = ${issueDate}::date
+  `;
+
+  return {
+    issueDate,
+    enrichedCount,
+    judgedCount,
+    fastTrackCount,
+    shortlistCount,
+    reserveCount,
+    disagreementCount,
+  };
+}

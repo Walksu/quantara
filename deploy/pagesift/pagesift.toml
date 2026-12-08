@@ -1,0 +1,25 @@
+# PageSift Production Configuration (YOLOW92/pagesift)
+# For Quantara Local Ingestion & Extraction Engine
+
+[server]
+host = "0.0.0.0"
+port = 3002
+persist_jobs = true
+
+[fetch]
+# 出海代理出口：指向本地 Mihomo (Clash) 容器
+proxy = "http://172.18.0.4:7890"
+timeout_secs = 45
+max_body_mb = 15
+allow_private_network = false
+
+[policy]
+interval_ms = 500
+per_host_concurrency = 4
+global_concurrency = 64
+allow_crawl_ignore_robots = true
+
+[cache]
+enabled = true
+dir = "/opt/pagesift/cache"
+max_mb = 1024

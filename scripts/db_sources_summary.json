@@ -1,0 +1,3370 @@
+[
+  {
+    "id": "agent_control_flash",
+    "name": "Agent Control Flash News",
+    "kind": "external",
+    "tier": "T1",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "inbox-intelligence-scout",
+    "name": "Gmail 独家内参通讯",
+    "kind": "external",
+    "tier": "T1",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "json-aiera",
+    "name": "新智元",
+    "kind": "json_list",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://aiera.com.cn/wp-json/wp/v2/posts?per_page=20"
+  },
+  {
+    "id": "json-hf-daily-papers",
+    "name": "Hugging Face Daily Papers",
+    "kind": "json_list",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://huggingface.co/api/daily_papers"
+  },
+  {
+    "id": "json-jiqizhixin",
+    "name": "机器之心",
+    "kind": "json_list",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://www.jiqizhixin.com/api/article_library/articles.json?sort=time&page=1&per=20"
+  },
+  {
+    "id": "json-wscn-live",
+    "name": "华尔街见闻 7x24 全球快讯",
+    "kind": "json_list",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://api-one-wscn.awtmt.com/apiv1/content/lives?channel=global-channel&limit=20"
+  },
+  {
+    "id": "reddit-ai-agents",
+    "name": "Reddit r/AI_Agents (自主智能体与多智能体系统)",
+    "kind": "reddit_sub",
+    "tier": "T1",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "reddit-artificial",
+    "name": "Reddit r/artificial (人工智能前沿全景)",
+    "kind": "reddit_sub",
+    "tier": "T1",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "reddit-autogpt",
+    "name": "Reddit r/AutoGPT (自主智能体与自动化生态)",
+    "kind": "reddit_sub",
+    "tier": "T1",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "reddit-chatgptcoding",
+    "name": "Reddit r/ChatGPTCoding (AI编程与代码智能体)",
+    "kind": "reddit_sub",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "reddit-claudeai",
+    "name": "Reddit r/ClaudeAI (Anthropic Claude与开发者实践)",
+    "kind": "reddit_sub",
+    "tier": "T1",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "reddit-computervision",
+    "name": "Reddit r/computervision (计算机视觉与感知)",
+    "kind": "reddit_sub",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "reddit-crewai",
+    "name": "Reddit r/crewai (多智能体协同与角色编排)",
+    "kind": "reddit_sub",
+    "tier": "T1",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "reddit-deeplearning",
+    "name": "Reddit r/deeplearning (深度学习底层与神经网络)",
+    "kind": "reddit_sub",
+    "tier": "T1",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "reddit-humanoids",
+    "name": "Reddit r/Humanoids (人形具身智能与双足机器人)",
+    "kind": "reddit_sub",
+    "tier": "T1",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "reddit-langchain",
+    "name": "Reddit r/LangChain (LLM编排与知识库架构)",
+    "kind": "reddit_sub",
+    "tier": "T1",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "reddit-llmdevs",
+    "name": "Reddit r/LLMDevs (大模型应用开发与落地工程)",
+    "kind": "reddit_sub",
+    "tier": "T1",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "reddit-localllama",
+    "name": "Reddit r/LocalLLaMA (开源大模型社区)",
+    "kind": "reddit_sub",
+    "tier": "T1",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "reddit-machinelearning",
+    "name": "Reddit r/MachineLearning (机器学习学术前沿与论文)",
+    "kind": "reddit_sub",
+    "tier": "T1",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "reddit-openai",
+    "name": "Reddit r/OpenAI (OpenAI模型与技术动态)",
+    "kind": "reddit_sub",
+    "tier": "T1",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "reddit-promptengineering",
+    "name": "Reddit r/PromptEngineering (提示词工程与行为控制)",
+    "kind": "reddit_sub",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "reddit-reinforcementlearning",
+    "name": "Reddit r/reinforcementlearning (世界模型理论与多Agent强化学习)",
+    "kind": "reddit_sub",
+    "tier": "T1",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "reddit-robotics",
+    "name": "Reddit r/robotics (具身智能与机器人技术前沿)",
+    "kind": "reddit_sub",
+    "tier": "T1",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "reddit-ros",
+    "name": "Reddit r/ROS (具身智能开发框架与仿真系统)",
+    "kind": "reddit_sub",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "reddit-selfdrivingcars",
+    "name": "Reddit r/SelfDrivingCars (自动驾驶端到端世界模型与仿真)",
+    "kind": "reddit_sub",
+    "tier": "T1",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "reddit-singularity",
+    "name": "Reddit r/singularity (AGI追踪与前沿突破)",
+    "kind": "reddit_sub",
+    "tier": "T1",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "reddit-stablediffusion",
+    "name": "Reddit r/StableDiffusion (开源多模态与视觉生成)",
+    "kind": "reddit_sub",
+    "tier": "T1",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "reddit-valueinvesting",
+    "name": "Reddit r/ValueInvesting (价值投资与深度商业分析)",
+    "kind": "reddit_sub",
+    "tier": "T1",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "reddit-wallstreetbets",
+    "name": "Reddit r/wallstreetbets (华尔街赌场/美股散户情绪风向标)",
+    "kind": "reddit_sub",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "rss-404-media",
+    "name": "404 Media",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://www.404media.co/rss/"
+  },
+  {
+    "id": "rss-a16z-news",
+    "name": "a16z News",
+    "kind": "rss",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": "https://www.a16z.news/feed"
+  },
+  {
+    "id": "rss-ahead-of-ai",
+    "name": "Ahead of AI",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://magazine.sebastianraschka.com/feed"
+  },
+  {
+    "id": "rss-aigeeknews",
+    "name": "AI 极客新闻",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://aigeeknews.com/feed.xml"
+  },
+  {
+    "id": "rss-allenai",
+    "name": "Ai2",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://allenai.org/rss.xml"
+  },
+  {
+    "id": "rss-answer-ai",
+    "name": "Answer.AI",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.answer.ai/index.xml"
+  },
+  {
+    "id": "rss-apple-ml",
+    "name": "Apple Machine Learning Research",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://machinelearning.apple.com/rss.xml"
+  },
+  {
+    "id": "rss-apple-newsroom",
+    "name": "Apple Newsroom",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.apple.com/newsroom/rss-feed.rss"
+  },
+  {
+    "id": "rss-arc-prize",
+    "name": "ARC Prize",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://arcprize.org/feed.xml"
+  },
+  {
+    "id": "rss-ars-technica-ai",
+    "name": "Ars Technica · AI",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://arstechnica.com/ai/feed/"
+  },
+  {
+    "id": "rss-arxiv-qfin",
+    "name": "arXiv Quantitative Finance (全球顶尖量化金融预印本)",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://rss.arxiv.org/rss/q-fin"
+  },
+  {
+    "id": "rss-aws-ml",
+    "name": "AWS Machine Learning Blog",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://aws.amazon.com/blogs/machine-learning/feed/"
+  },
+  {
+    "id": "rss-azure-blog",
+    "name": "Microsoft Azure AI & Cloud",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://azure.microsoft.com/en-us/blog/feed/"
+  },
+  {
+    "id": "rss-bair",
+    "name": "Berkeley AI Research",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://bair.berkeley.edu/blog/feed.xml"
+  },
+  {
+    "id": "rss-baoyu-io",
+    "name": "宝玉的博客 (Baoyu)",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://s.baoyu.io/feed.xml"
+  },
+  {
+    "id": "rss-bensbites",
+    "name": "Ben's Bites (每日AI产品与前沿动态)",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.bensbites.com/feed"
+  },
+  {
+    "id": "rss-benzinga-news",
+    "name": "Benzinga (美股盘前催化剂与异动)",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://www.benzinga.com/feed"
+  },
+  {
+    "id": "rss-berkeley-rdi",
+    "name": "Berkeley RDI",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://rdi.berkeley.edu/feed"
+  },
+  {
+    "id": "rss-buzzing",
+    "name": "buzzing.cc",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": false,
+    "url": "https://www.buzzing.cc/feed.xml"
+  },
+  {
+    "id": "rss-cambridge-casp",
+    "name": "Cambridge CASP (AI Science & Policy)",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "http://127.0.0.1:3001/feeds/casp.xml"
+  },
+  {
+    "id": "rss-cb-insights",
+    "name": "CB Insights (市场情报与研报)",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.cbinsights.com/research/feed/"
+  },
+  {
+    "id": "rss-chip-huyen",
+    "name": "Chip Huyen (阮秋玄)",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://huyenchip.com/feed"
+  },
+  {
+    "id": "rss-chips-and-cheese",
+    "name": "Chips and Cheese",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://chipsandcheese.com/feed"
+  },
+  {
+    "id": "rss-ciodive",
+    "name": "CIO Dive (企业AI与IT采买决策)",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://www.ciodive.com/feeds/news/"
+  },
+  {
+    "id": "rss-citrini-research",
+    "name": "Citrini Research (买方宏观配置与主题对冲)",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.citriniresearch.com/feed"
+  },
+  {
+    "id": "rss-claude-dev",
+    "name": "claude.dev Blog",
+    "kind": "rss",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": "https://claude.dev/rss.xml"
+  },
+  {
+    "id": "rss-cmu-ml",
+    "name": "CMU Machine Learning",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://blog.ml.cmu.edu/feed/"
+  },
+  {
+    "id": "rss-cnbc-tech",
+    "name": "CNBC Technology (科技股与商业资讯)",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerid=wrss01&id=19854910"
+  },
+  {
+    "id": "rss-compounding-quality",
+    "name": "Compounding Quality (卓越复利企业与护城河)",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.compoundingquality.net/feed"
+  },
+  {
+    "id": "rss-cursor",
+    "name": "Cursor",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://cursor.com/atom.xml"
+  },
+  {
+    "id": "rss-databricks",
+    "name": "Databricks Blog",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.databricks.com/feed"
+  },
+  {
+    "id": "rss-databricks-eng",
+    "name": "Databricks Engineering (Mosaic AI)",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.databricks.com/blog/category/engineering/feed.xml"
+  },
+  {
+    "id": "rss-decrypt",
+    "name": "Decrypt (Web3去中心化算力与AI金融)",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://decrypt.co/feed"
+  },
+  {
+    "id": "rss-deeplearning-focus",
+    "name": "Deep Learning Focus (Cameron R. Wolfe)",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://cameronrwolfe.substack.com/feed"
+  },
+  {
+    "id": "rss-dl-weekly",
+    "name": "Deep Learning Weekly",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://www.deeplearningweekly.com/feed"
+  },
+  {
+    "id": "rss-doomberg",
+    "name": "Doomberg (全球能源大宗与宏观重磅专栏)",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://newsletter.doomberg.com/feed"
+  },
+  {
+    "id": "rss-dwarkesh",
+    "name": "Dwarkesh Patel",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://www.dwarkesh.com/feed"
+  },
+  {
+    "id": "rss-elad-gil",
+    "name": "Elad Gil (硅谷顶级AI天使投资人)",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://blog.eladgil.com/feed"
+  },
+  {
+    "id": "rss-elsewhere",
+    "name": "elsewhere",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://elsewhere.news/feed.xml"
+  },
+  {
+    "id": "rss-embrace-the-red",
+    "name": "Embrace The Red",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://embracethered.com/blog/index.xml"
+  },
+  {
+    "id": "rss-eu-commission",
+    "name": "欧盟委员会 EC Press Corner (反垄断与AI法案)",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://ec.europa.eu/commission/presscorner/api/rss?language=en"
+  },
+  {
+    "id": "rss-eugene-yan",
+    "name": "Eugene Yan",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://eugeneyan.com/rss/"
+  },
+  {
+    "id": "rss-every-also-true",
+    "name": "Every: Also True for Humans (Prompt与上下文工程)",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://every.to/also-true-for-humans/feed"
+  },
+  {
+    "id": "rss-every-chain-of-thought",
+    "name": "Every: Chain of Thought (Dan Shipper / AI工作流与模型思考)",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://every.to/chain-of-thought/feed"
+  },
+  {
+    "id": "rss-every-context-window",
+    "name": "Every: Context Window (AI前沿模型与工程评测)",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://every.to/context-window/feed"
+  },
+  {
+    "id": "rss-every-source-code",
+    "name": "Every: Source Code (AI代码与智能体软件工程)",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://every.to/source-code/feed"
+  },
+  {
+    "id": "rss-farnam-street",
+    "name": "Farnam Street (查理·芒格心智模型与决策哲学)",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://fs.blog/feed/"
+  },
+  {
+    "id": "rss-finbold",
+    "name": "Finbold (全球金融与科技投资)",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://finbold.com/feed/"
+  },
+  {
+    "id": "rss-gary-marcus",
+    "name": "Gary Marcus",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://garymarcus.substack.com/feed"
+  },
+  {
+    "id": "rss-github-ai",
+    "name": "GitHub Blog · AI & ML",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://github.blog/ai-and-ml/feed/"
+  },
+  {
+    "id": "rss-goldman-sachs-exchanges",
+    "name": "Goldman Sachs (高盛研究)",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://feeds.megaphone.fm/gld9218176758"
+  },
+  {
+    "id": "rss-golem",
+    "name": "Golem.de",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://rss.golem.de/rss.php"
+  },
+  {
+    "id": "rss-google-ai-tech",
+    "name": "Google AI & Technology",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://blog.google/technology/ai/rss/"
+  },
+  {
+    "id": "rss-google-blog",
+    "name": "Google Blog",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://blog.google/rss/"
+  },
+  {
+    "id": "rss-google-cloud-ai",
+    "name": "Google Cloud AI",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://cloudblog.withgoogle.com/rss"
+  },
+  {
+    "id": "rss-google-deepmind",
+    "name": "Google DeepMind",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://deepmind.google/blog/rss.xml"
+  },
+  {
+    "id": "rss-google-developers",
+    "name": "Google Developers Blog",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://developers.googleblog.com/feed/"
+  },
+  {
+    "id": "rss-google-research",
+    "name": "Google Research",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://research.google/blog/rss/"
+  },
+  {
+    "id": "rss-hacker-news-ai",
+    "name": "Hacker News (AI)",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://hnrss.org/newest?q=ai&points=50"
+  },
+  {
+    "id": "rss-hamel-husain",
+    "name": "Hamel Husain",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://hamel.dev/index.xml"
+  },
+  {
+    "id": "rss-hku-mars-fast-lio",
+    "name": "HKU MARS Lab · FAST-LIO (香港大学火星实验室激光惯性SLAM)",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://github.com/hku-mars/fast_lio/commits.atom"
+  },
+  {
+    "id": "rss-hn-ask",
+    "name": "Hacker News Ask HN (得分 30+)",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://hnrss.org/ask?points=30"
+  },
+  {
+    "id": "rss-hn-finance",
+    "name": "Hacker News Finance & Markets (金融/量化/市场 50+分)",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://hnrss.org/newest?q=finance+or+trading+or+market+or+stocks&points=50"
+  },
+  {
+    "id": "rss-hn-frontpage-top",
+    "name": "Hacker News Top (得分 100+)",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://hnrss.org/frontpage?points=100"
+  },
+  {
+    "id": "rss-hn-show",
+    "name": "Hacker News Show HN (得分 30+)",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://hnrss.org/show?points=30"
+  },
+  {
+    "id": "rss-howard-marks",
+    "name": "橡树资本备忘录 (霍华德·马克斯全集与周期备忘录)",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://rss.art19.com/the-memo-by-howard-marks"
+  },
+  {
+    "id": "rss-hugging-face",
+    "name": "Hugging Face Blog",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://huggingface.co/blog/feed.xml"
+  },
+  {
+    "id": "rss-idc-blog",
+    "name": "IDC (国际数据公司)",
+    "kind": "web_list",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.idc.com/resource-center/blog/"
+  },
+  {
+    "id": "rss-import-ai",
+    "name": "Import AI",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://importai.substack.com/feed"
+  },
+  {
+    "id": "rss-interconnects",
+    "name": "Interconnects (Nathan Lambert)",
+    "kind": "rss",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": "https://www.interconnects.ai/feed"
+  },
+  {
+    "id": "rss-ithome",
+    "name": "IT之家",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://www.ithome.com/rss/"
+  },
+  {
+    "id": "rss-jalammar",
+    "name": "Jay Alammar (Illustrated Transformer)",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://jalammar.github.io/feed.xml"
+  },
+  {
+    "id": "rss-karpathy",
+    "name": "Andrej Karpathy",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://karpathy.github.io/feed.xml"
+  },
+  {
+    "id": "rss-kexue-fm",
+    "name": "科学空间 (苏剑林)",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://kexue.fm/feed"
+  },
+  {
+    "id": "rss-langchain",
+    "name": "LangChain Blog",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.langchain.com/blog/rss.xml"
+  },
+  {
+    "id": "rss-latent-space",
+    "name": "Latent Space",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://www.latent.space/feed"
+  },
+  {
+    "id": "rss-lilian-weng",
+    "name": "Lilian Weng",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://lilianweng.github.io/index.xml"
+  },
+  {
+    "id": "rss-marketwatch",
+    "name": "MarketWatch (华尔街金融与AI市场动态)",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://feeds.content.dowjones.io/public/rss/mw_topstories"
+  },
+  {
+    "id": "rss-marketwatch-pulse",
+    "name": "MarketWatch MarketPulse (美股即时盘中脉搏)",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://feeds.content.dowjones.io/public/rss/mw_marketpulse"
+  },
+  {
+    "id": "rss-marketwatch-top",
+    "name": "MarketWatch (华尔街头条与股市)",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://feeds.content.dowjones.io/public/rss/mw_topstories"
+  },
+  {
+    "id": "rss-meta-engineering",
+    "name": "Meta Engineering",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://engineering.fb.com/feed/"
+  },
+  {
+    "id": "rss-microsoft-research",
+    "name": "Microsoft Research",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.microsoft.com/en-us/research/feed/"
+  },
+  {
+    "id": "rss-midjourney-updates",
+    "name": "Midjourney Updates",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://updates.midjourney.com/rss/"
+  },
+  {
+    "id": "rss-mistral",
+    "name": "Mistral AI",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://mistral.ai/rss.xml"
+  },
+  {
+    "id": "rss-mit-tech-review-ai",
+    "name": "MIT Technology Review · AI",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://www.technologyreview.com/topic/artificial-intelligence/feed"
+  },
+  {
+    "id": "rss-mitchell-hashimoto",
+    "name": "Mitchell Hashimoto (Ghostty / AI Engineering)",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://mitchellh.com/feed.xml"
+  },
+  {
+    "id": "rss-modal-blog",
+    "name": "Modal Blog",
+    "kind": "rss",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": "https://modal.com/blog/atom.xml"
+  },
+  {
+    "id": "rss-newcomer",
+    "name": "Newcomer",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://www.newcomer.co/feed"
+  },
+  {
+    "id": "rss-normal-tech",
+    "name": "AI as Normal Technology",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://www.normaltech.ai/feed"
+  },
+  {
+    "id": "rss-not-boring",
+    "name": "Not Boring (Packy McCormick / 硬科技投研)",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.notboring.co/feed"
+  },
+  {
+    "id": "rss-nvidia-blog",
+    "name": "NVIDIA Blog",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://blogs.nvidia.com/feed/"
+  },
+  {
+    "id": "rss-nvidia-newsroom",
+    "name": "NVIDIA Newsroom",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://nvidianews.nvidia.com/rss.xml"
+  },
+  {
+    "id": "rss-nvidia-technical",
+    "name": "NVIDIA Technical Blog",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://developer.nvidia.com/blog/feed"
+  },
+  {
+    "id": "rss-one-useful-thing",
+    "name": "One Useful Thing",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://www.oneusefulthing.org/feed"
+  },
+  {
+    "id": "rss-openai-alignment",
+    "name": "OpenAI Alignment",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://alignment.openai.com/rss.xml"
+  },
+  {
+    "id": "rss-openai-deployment-safety",
+    "name": "OpenAI Deployment Safety",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://deploymentsafety.openai.com/rss.xml"
+  },
+  {
+    "id": "rss-openai-developers",
+    "name": "OpenAI Developers",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://developers.openai.com/rss.xml"
+  },
+  {
+    "id": "rss-openai-news",
+    "name": "OpenAI News",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://openai.com/news/rss.xml"
+  },
+  {
+    "id": "rss-openlastore",
+    "name": "OPEN LA (硬件与前沿生活方式集合店)",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://openlastore.com/collections/all.atom"
+  },
+  {
+    "id": "rss-philipp-schmid",
+    "name": "Philipp Schmid (Hugging Face)",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.philschmid.de/rss"
+  },
+  {
+    "id": "rss-podcast-crossing",
+    "name": "十字路口 Crossing (Koji AI深度访谈播客)",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://feed.xyzfm.space/68fyjknth9hj"
+  },
+  {
+    "id": "rss-pragmatic-engineer",
+    "name": "Pragmatic Engineer",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://newsletter.pragmaticengineer.com/feed"
+  },
+  {
+    "id": "rss-prnewswire-finance",
+    "name": "美通社 PR Newswire (商业与企业融资)",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.prnewswire.com/rss/technology-latest-news/technology-latest-news-list.rss"
+  },
+  {
+    "id": "rss-pymnts",
+    "name": "PYMNTS (金融科技与支付自动化)",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://www.pymnts.com/feed/"
+  },
+  {
+    "id": "rss-qbitai",
+    "name": "量子位",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://www.qbitai.com/feed"
+  },
+  {
+    "id": "rss-readwise-wisereads",
+    "name": "Wisereads (Readwise 深度好文与思维模型精选)",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://wise.readwise.io/feed"
+  },
+  {
+    "id": "rss-ruan-yi-feng",
+    "name": "阮一峰的网络日志 (科技爱好者周刊)",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://www.ruanyifeng.com/blog/atom.xml"
+  },
+  {
+    "id": "rss-saikatsg-zqx4",
+    "name": "saikatsg",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://fishbowl.pastiche.org/atom.xml"
+  },
+  {
+    "id": "rss-sakana",
+    "name": "Sakana AI",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://sakana.ai/feed"
+  },
+  {
+    "id": "rss-sam-altman",
+    "name": "Sam Altman",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://blog.samaltman.com/posts.atom"
+  },
+  {
+    "id": "rss-sarvam",
+    "name": "Sarvam AI",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.sarvam.ai/rss.xml"
+  },
+  {
+    "id": "rss-sec-gov",
+    "name": "美国证监会 SEC Press Releases",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.sec.gov/news/pressreleases.rss"
+  },
+  {
+    "id": "rss-seekingalpha",
+    "name": "Seeking Alpha (美股科技与资本研报)",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://seekingalpha.com/market_currents.xml"
+  },
+  {
+    "id": "rss-semianalysis",
+    "name": "SemiAnalysis",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://newsletter.semianalysis.com/feed"
+  },
+  {
+    "id": "rss-sequoia-inference",
+    "name": "Sequoia Capital (红杉资本)",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://inferencebysequoia.substack.com/feed"
+  },
+  {
+    "id": "rss-sierra",
+    "name": "Sierra",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://sierra.ai/rss.xml"
+  },
+  {
+    "id": "rss-simon-willison",
+    "name": "Simon Willison",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://simonwillison.net/atom/everything/"
+  },
+  {
+    "id": "rss-sina-finance",
+    "name": "新浪财经 (滚动焦点)",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "http://rss.sina.com.cn/roll/finance/hot_roll.xml"
+  },
+  {
+    "id": "rss-sina-hkstock",
+    "name": "新浪港股 (实时资本动态)",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "http://rss.sina.com.cn/finance/hkstock.xml"
+  },
+  {
+    "id": "rss-sina-usstock",
+    "name": "新浪美股 (环球市场焦点)",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "http://rss.sina.com.cn/finance/usstock.xml"
+  },
+  {
+    "id": "rss-stephen-wolfram",
+    "name": "Stephen Wolfram Writings",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://writings.stephenwolfram.com/feed/"
+  },
+  {
+    "id": "rss-steve-yegge",
+    "name": "Steve Yegge",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://steve-yegge.medium.com/feed"
+  },
+  {
+    "id": "rss-strands",
+    "name": "Strands Agents",
+    "kind": "rss",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": "https://strandsagents.com/blog/feed.xml"
+  },
+  {
+    "id": "rss-stratechery",
+    "name": "Stratechery (Ben Thompson / 科技商业战略)",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://stratechery.com/feed/"
+  },
+  {
+    "id": "rss-supabase-blog",
+    "name": "Supabase Blog (pgvector & AI)",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://supabase.com/rss.xml"
+  },
+  {
+    "id": "rss-techcrunch-ai",
+    "name": "TechCrunch · AI",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://techcrunch.com/category/artificial-intelligence/feed/"
+  },
+  {
+    "id": "rss-tessl",
+    "name": "Tessl",
+    "kind": "rss",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": "https://tessl.io/feed"
+  },
+  {
+    "id": "rss-the-batch",
+    "name": "The Batch (DeepLearning.AI)",
+    "kind": "rss",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": "https://charonhub.deeplearning.ai/rss/"
+  },
+  {
+    "id": "rss-the-decoder",
+    "name": "The Decoder",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://the-decoder.com/feed/"
+  },
+  {
+    "id": "rss-the-gradient",
+    "name": "The Gradient",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://thegradient.pub/rss/"
+  },
+  {
+    "id": "rss-the-information-ibbmbs",
+    "name": "The Information",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://www.theinformation.com"
+  },
+  {
+    "id": "rss-the-verge-ai",
+    "name": "The Verge · AI",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml"
+  },
+  {
+    "id": "rss-thebearcave",
+    "name": "The Bear Cave (上市公司财务舞弊与做空调查)",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://thebearcave.substack.com/feed"
+  },
+  {
+    "id": "rss-theblock",
+    "name": "The Block (机构金融与算力资本)",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://www.theblock.co/rss.xml"
+  },
+  {
+    "id": "rss-themacrocompass",
+    "name": "The Macro Compass (全球宏观流动性与资产配置)",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://themacrocompass.substack.com/feed"
+  },
+  {
+    "id": "rss-thinking-machines",
+    "name": "Thinking Machines Lab",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://thinkingmachines.ai/index.xml"
+  },
+  {
+    "id": "rss-thorsten-ball",
+    "name": "Thorsten Ball (Register Spill / Cody AI)",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://thorstenball.com/atom.xml"
+  },
+  {
+    "id": "rss-tim-dettmers",
+    "name": "Tim Dettmers (bitsandbytes / QLoRA)",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://timdettmers.com/feed/"
+  },
+  {
+    "id": "rss-tmtpost",
+    "name": "钛媒体 TMTPost (深度商业与科技创投)",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://www.tmtpost.com/rss.xml"
+  },
+  {
+    "id": "rss-together",
+    "name": "Together AI",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.together.ai/blog/rss.xml"
+  },
+  {
+    "id": "rss-tomasz-tunguz",
+    "name": "Tomasz Tunguz (Theory Ventures / 投资洞察)",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://tomtunguz.com/index.xml"
+  },
+  {
+    "id": "rss-tomer-tunguz",
+    "name": "Tomer Tunguz",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://tomtunguz.com/index.xml"
+  },
+  {
+    "id": "rss-trail-of-bits",
+    "name": "Trail of Bits",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://blog.trailofbits.com/index.xml"
+  },
+  {
+    "id": "rss-transformer-circuits",
+    "name": "Transformer Circuits",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://transformer-circuits.pub/feed.xml"
+  },
+  {
+    "id": "rss-twosigma",
+    "name": "Two Sigma Insights (顶级千亿美元量化对冲基金投研)",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.twosigma.com/feed/"
+  },
+  {
+    "id": "rss-venturebeat-ai",
+    "name": "VentureBeat AI",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://venturebeat.com/category/ai/feed/"
+  },
+  {
+    "id": "rss-vllm-blog",
+    "name": "vLLM Team Blog",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://vllm.ai/blog/rss.xml"
+  },
+  {
+    "id": "rss-weaviate-blog",
+    "name": "Weaviate Vector DB Blog",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://weaviate.io/blog/rss.xml"
+  },
+  {
+    "id": "rss-wired-ai",
+    "name": "WIRED AI",
+    "kind": "rss",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://www.wired.com/feed/tag/ai/latest/rss"
+  },
+  {
+    "id": "rss-yc-blog",
+    "name": "Y Combinator (YC Blog)",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.ycombinator.com/blog/rss"
+  },
+  {
+    "id": "rss-zerohedge",
+    "name": "ZeroHedge (华尔街宏观对冲与逆向流动性)",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://feeds.feedburner.com/zerohedge/feed"
+  },
+  {
+    "id": "src_radar",
+    "name": "雷达猎手",
+    "kind": "radar_scout",
+    "tier": "T1",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "web-a16z-ai",
+    "name": "a16z AI",
+    "kind": "web_list",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://a16z.com/ai/"
+  },
+  {
+    "id": "web-agibot-products",
+    "name": "智元机器人 AgiBot (远征/精灵系列具身智能产品与前沿动态)",
+    "kind": "web_list",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.agibot.com.cn/products/g2"
+  },
+  {
+    "id": "web-anthropic-engineering",
+    "name": "Anthropic Engineering",
+    "kind": "web_list",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.anthropic.com/engineering"
+  },
+  {
+    "id": "web-anthropic-news",
+    "name": "Anthropic News",
+    "kind": "web_list",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.anthropic.com/news"
+  },
+  {
+    "id": "web-base-hit-investing",
+    "name": "Base Hit Investing (资本配置与长线复利机器)",
+    "kind": "web_list",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://basehitinvesting.com/"
+  },
+  {
+    "id": "web-bilibili-kele-shoutiao",
+    "name": "我是可乐薯条炸鸡 (B站具身SLAM与嵌入式开发)",
+    "kind": "web_list",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://space.bilibili.com/642027019"
+  },
+  {
+    "id": "web-caixin",
+    "name": "财新网 (宏观金融与深度调查)",
+    "kind": "web_list",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://finance.caixin.com/"
+  },
+  {
+    "id": "web-claude-blog",
+    "name": "Claude Blog",
+    "kind": "web_list",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://claude.com/resources/articles"
+  },
+  {
+    "id": "web-cohere-blog",
+    "name": "Cohere Official Blog",
+    "kind": "web_list",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://cohere.com/blog"
+  },
+  {
+    "id": "web-csdn-kele-shoutiao",
+    "name": "我是可乐薯条炸鸡 (CSDN算法与嵌入式开发)",
+    "kind": "web_list",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://blog.csdn.net/qq_45767476?type=blog"
+  },
+  {
+    "id": "web-dataroma",
+    "name": "Dataroma (全球超级价值投资者 13F 真实季度持仓变动)",
+    "kind": "web_list",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.dataroma.com/m/home.php"
+  },
+  {
+    "id": "web-deepseek-updates",
+    "name": "DeepSeek 官方更新",
+    "kind": "web_list",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://api-docs.deepseek.com/zh-cn/updates/"
+  },
+  {
+    "id": "web-duanyongping",
+    "name": "大道无形我有型 (段永平雪球商业思考与本分投资问答)",
+    "kind": "web_list",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://xueqiu.com/u/1247347556"
+  },
+  {
+    "id": "web-factory-news",
+    "name": "Factory AI (Droid Coding Agent & Frontier Harness)",
+    "kind": "web_list",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://factory.com/news"
+  },
+  {
+    "id": "web-fundsmith",
+    "name": "Fundsmith (特里·史密斯长线持仓与年度股东信)",
+    "kind": "web_list",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.fundsmith.co.uk/funds/fundsmith-equity-fund/documents"
+  },
+  {
+    "id": "web-gelonghui",
+    "name": "格隆汇 (港美A三地联动投研)",
+    "kind": "web_list",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://www.gelonghui.com/"
+  },
+  {
+    "id": "web-groq-news",
+    "name": "Groq Official News",
+    "kind": "web_list",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://groq.com/news/"
+  },
+  {
+    "id": "web-jisilu",
+    "name": "集思录 (可转债与低风险套利)",
+    "kind": "web_list",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://www.jisilu.cn/"
+  },
+  {
+    "id": "web-jiuyan",
+    "name": "韭研公社 (题材逻辑与机构调研)",
+    "kind": "web_list",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://www.jiuyangongshe.com/"
+  },
+  {
+    "id": "web-laotang",
+    "name": "老唐的投资笔记 (唐朝深度财报拆解与企业真实利润洞察)",
+    "kind": "web_list",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://xueqiu.com/u/8290096439"
+  },
+  {
+    "id": "web-latepost",
+    "name": "晚点 LatePost (商业大厂与资本深度)",
+    "kind": "web_list",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.latepost.com/"
+  },
+  {
+    "id": "web-microcapclub",
+    "name": "MicroCapClub (小微盘高成长宽护城河长线潜力挖掘)",
+    "kind": "web_list",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://microcapclub.com/blog/"
+  },
+  {
+    "id": "web-qwen-blog",
+    "name": "Qwen (通义千问官方技术)",
+    "kind": "rss",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://qwenlm.github.io/blog/index.xml"
+  },
+  {
+    "id": "web-robbyant-limx",
+    "name": "逐际动力 LimX Dynamics (双足/轮足机器人与全地形具身动力学)",
+    "kind": "web_list",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.robbyant.com/"
+  },
+  {
+    "id": "web-scale-ai-blog",
+    "name": "Scale AI Blog",
+    "kind": "web_list",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://scale.com/blog"
+  },
+  {
+    "id": "web-smart-investors",
+    "name": "聪明投资者 (顶流价值投资者与巴芒中国门徒)",
+    "kind": "web_list",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.cmtzz.cn/"
+  },
+  {
+    "id": "web-taoguba",
+    "name": "淘股吧 (游资超短打板与接力精选)",
+    "kind": "web_list",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://www.taoguba.com.cn/"
+  },
+  {
+    "id": "web-techflow",
+    "name": "深潮 TechFlow",
+    "kind": "web_list",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://www.techflowpost.com"
+  },
+  {
+    "id": "web-unitree-robotics",
+    "name": "宇树科技 Unitree (人形/四足机器人与具身运动控制)",
+    "kind": "web_list",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.unitree.com/cn/news"
+  },
+  {
+    "id": "web-vic",
+    "name": "Value Investors Club (乔尔·格林布拉特深度买方 Thesis 研报)",
+    "kind": "web_list",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://valueinvestorsclub.com/ideas"
+  },
+  {
+    "id": "web-xingjian-bai",
+    "name": "Xingjian Bai 白行健",
+    "kind": "web_list",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://xingjianbai.com/"
+  },
+  {
+    "id": "web-yuanchuan",
+    "name": "远川研究所 (硬科技与宏观产业叙事)",
+    "kind": "web_list",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.yuanchuan.cn/"
+  },
+  {
+    "id": "web-zhipu-news",
+    "name": "智谱 AI (Zhipu AI)",
+    "kind": "web_list",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://open.bigmodel.cn/dev/news"
+  },
+  {
+    "id": "web-zyphra-research",
+    "name": "Zyphra AI Research (SSM/Mamba & Small Foundation Models)",
+    "kind": "web_list",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://zyphra.com/our-work"
+  },
+  {
+    "id": "x-a16z",
+    "name": "a16z (@a16z)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-aiatmeta",
+    "name": "AI at Meta (@AIatMeta)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-aidangomez",
+    "name": "Aidan Gomez（Cohere CEO，@aidangomez）",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-akhaliq",
+    "name": "AK (@_akhaliq)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-alexandr-wang",
+    "name": "Alexandr Wang（Scale AI 创始人/Meta 首席 AI 官） (@alexandr_wang)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-alibaba-qwen",
+    "name": "通义千问 / Qwen (@Alibaba_Qwen)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-amandaaskell",
+    "name": "Amanda Askell（Anthropic 研究员） (@AmandaAskell)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-ammaar",
+    "name": "Ammaar Reshi (@ammaar)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-andrewcurran",
+    "name": "Andrew Curran (@AndrewCurran)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-andrewyng",
+    "name": "Andrew Ng（DeepLearning.AI 创始人） (@AndrewYNg)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-anthropicai",
+    "name": "Anthropic (@AnthropicAI)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-antlingagi",
+    "name": "蚂蚁百灵 (@AntLingAGI)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-aravsrinivas",
+    "name": "Aravind Srinivas（Perplexity CEO） (@AravSrinivas)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-arcprize",
+    "name": "ARC Prize (@arcprize)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-arena",
+    "name": "Arena (@arena)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-arthurmensch",
+    "name": "Arthur Mensch（Mistral CEO） (@arthurmensch)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-artificialanlys",
+    "name": "Artificial Analysis (@ArtificialAnlys)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-baichuanai",
+    "name": "百川智能 (@BaichuanAI)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-baidu-inc",
+    "name": "百度 Baidu (@Baidu_Inc)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-barret-china",
+    "name": "Barret 李靖 (@barret_china)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-bcherny",
+    "name": "Boris Cherny (@bcherny)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-bojie-li",
+    "name": "Bojie Li 李博杰 (@bojie_li)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-bot",
+    "name": "Grok Bot (@bot)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-cb-doge",
+    "name": "cb_doge (@cb_doge)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-chatgpt",
+    "name": "ChatGPT (@ChatGPT)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-claudeai",
+    "name": "Claude (@claudeai)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-claudedevs",
+    "name": "Claude Devs (@ClaudeDevs)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-clementdelangue",
+    "name": "Clément Delangue（Hugging Face CEO） (@ClementDelangue)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-cloudflaredev",
+    "name": "Cloudflare Developers (@CloudflareDev)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-cognition",
+    "name": "Cognition (@cognition)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-cohere",
+    "name": "Cohere（@cohere）",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-completeskeptic",
+    "name": "Diogo Almeida (@CompleteSkeptic)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-cursor-ai",
+    "name": "Cursor (@cursor_ai)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-cwolferesearch",
+    "name": "Cameron R. Wolfe, Ph.D. (@cwolferesearch)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-dair-ai",
+    "name": "DAIR.AI (@dair_ai)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-dan-jeffries1",
+    "name": "Daniel Jeffries (@Dan_Jeffries1)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-darioamodei",
+    "name": "Dario Amodei (@DarioAmodei)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-deepseek-ai",
+    "name": "DeepSeek (@deepseek_ai)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-demishassabis",
+    "name": "Demis Hassabis (@demishassabis)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-dgrobinson",
+    "name": "David Robinson (@dgrobinson)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-dongxi-nlp",
+    "name": "马东锡 NLP (@dongxi_nlp)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-drfeifei",
+    "name": "Fei-Fei Li (@drfeifei, World Labs)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-drjimfan",
+    "name": "Jim Fan (@DrJimFan)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-elevenlabs",
+    "name": "ElevenLabs (@elevenlabs)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-elonmusk",
+    "name": "Elon Musk (@elonmusk, xAI)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-emollick",
+    "name": "Ethan Mollick (@emollick)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-ericzakariasson",
+    "name": "Eric Zakariasson (@ericzakariasson)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-every",
+    "name": "Every (@every)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-fal",
+    "name": "fal (@fal)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-fchollet",
+    "name": "Francois Chollet (@fchollet)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-finkd",
+    "name": "Mark Zuckerberg (@finkd)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-frxiaobei",
+    "name": "小北 (@frxiaobei)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-gdb",
+    "name": "Greg Brockman (@gdb)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-gemini-notebook",
+    "name": "Gemini Notebook (@Gemini_Notebook)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-geminiapp",
+    "name": "Gemini (@GeminiApp)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-google",
+    "name": "Google (@Google)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-googleai",
+    "name": "Google AI (@GoogleAI)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-googleaidevs",
+    "name": "Google AI for Developers (@googleaidevs)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-googledeepmind",
+    "name": "Google DeepMind (@GoogleDeepMind)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-grok",
+    "name": "Grok (@grok)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-hailuo-ai",
+    "name": "MiniMax Design (H3) (@Hailuo_AI)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-haoailab",
+    "name": "Sky Computing Lab (@haoailab)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-hendrycks",
+    "name": "Dan Hendrycks (@hendrycks)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-heyjocodes",
+    "name": "Jo (@heyjocodes)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-higgsfield",
+    "name": "Higgsfield AI (@higgsfield)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-hongming731",
+    "name": "洪明 (@hongming731)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-hq4ai",
+    "name": "汗青 HQ (@hq4ai)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-huaweicloud1",
+    "name": "华为云 (@HuaweiCloud1)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-hwchase17",
+    "name": "Harrison Chase (@hwchase17)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-ilyasut",
+    "name": "Ilya Sutskever (@ilyasut)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-jeffdean",
+    "name": "Jeff Dean (@JeffDean)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-jensenhuang",
+    "name": "Jensen Huang (@JensenHuang)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-jiayiigeng",
+    "name": "Jiayi Geng (@JiayiiGeng)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-jietang",
+    "name": "唐杰（@jietang）",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-joshwoodward",
+    "name": "Josh Woodward (@joshwoodward, Google Labs VP)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-jxnlco",
+    "name": "Jason Liu (@jxnlco)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-karinanguyen",
+    "name": "Karina Nguyen（@karinanguyen）",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-karminski3",
+    "name": "karminski (@karminski3)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-karpathy",
+    "name": "Andrej Karpathy (@karpathy)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-kimi-moonshot",
+    "name": "Kimi.ai (@Kimi_Moonshot)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-kling-ai",
+    "name": "可灵 Kling AI (@Kling_ai)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-krea-ai",
+    "name": "Krea AI (@krea_ai)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-kunchenguid",
+    "name": "Kun Chen (@kunchenguid)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-latentspacepod",
+    "name": "Latent Space Podcast (@latentspacepod)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-leerob",
+    "name": "Lee Robinson (@leerob)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-levelsio",
+    "name": "@levelsio",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-levie",
+    "name": "Aaron Levie (@levie)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-lilianweng",
+    "name": "Lilian Weng (@lilianweng)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-luisvelasco",
+    "name": "Luis Velasco（OpenAI FDE） (@luisvelasco)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-lumalabsai",
+    "name": "Luma AI (@LumaLabsAI)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-luofuli",
+    "name": "罗福莉 (@_LuoFuli)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-manusai",
+    "name": "Manus (@ManusAI)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-markchen90",
+    "name": "Mark Chen（OpenAI 首席研究官，@markchen90）",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-mattpocockuk",
+    "name": "Matt Pocock (@mattpocockuk)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-meituan-longcat",
+    "name": "美团 LongCat (@Meituan_LongCat)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-merettm",
+    "name": "Jakub Pachocki（OpenAI 首席科学家，@merettm）",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-meshyai",
+    "name": "Meshy (@MeshyAI)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-midjourney",
+    "name": "Midjourney (@midjourney)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-mihail-eric",
+    "name": "Mihail Eric (@mihail_eric)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-milichab",
+    "name": "Andrew Milich (@milichab)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-mingchikuo",
+    "name": "郭明錤 Ming-Chi Kuo (@mingchikuo)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-minimax-ai",
+    "name": "MiniMax (@MiniMax_AI)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-miramurati",
+    "name": "Mira Murati（@miramurati）",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-mntruell",
+    "name": "Michael Truell (@mntruell)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-modelscope2022",
+    "name": "ModelScope 魔搭 (@ModelScope2022)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-morganb",
+    "name": "Morgan Brown (@morganb)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-msftresearch",
+    "name": "Microsoft Research (@MSFTResearch)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-mustafasuleyman",
+    "name": "Mustafa Suleyman（Microsoft AI CEO） (@mustafasuleyman)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-natolambert",
+    "name": "Nathan Lambert (@natolambert)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-noahzweben",
+    "name": "Noah Zweben（@noahzweben）",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-noamshazeer",
+    "name": "Noam Shazeer（@NoamShazeer）",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-nvidia",
+    "name": "NVIDIA (@nvidia)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-nvidiaai",
+    "name": "NVIDIA AI (@NVIDIAAI)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-odysseyml",
+    "name": "Odyssey (@odysseyml)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-officiallogank",
+    "name": "Logan Kilpatrick (@OfficialLoganK)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-omarsar0",
+    "name": "Elvis Saravia (@omarsar0, DAIR.AI)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-openai",
+    "name": "OpenAI (@OpenAI)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-openaidevs",
+    "name": "OpenAI Developers (@OpenAIDevs)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-openbmb",
+    "name": "面壁智能 OpenBMB (@OpenBMB)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-openclaw",
+    "name": "OpenClaw (@openclaw)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-opencode",
+    "name": "opencode (@opencode)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-openrouter",
+    "name": "OpenRouter (@OpenRouter)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-perplexity-ai",
+    "name": "Perplexity (@perplexity_ai)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-petermccrory",
+    "name": "Peter McCrory（Anthropic 首席经济学家，@PeterMcCrory）",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-pixverse",
+    "name": "PixVerse (@PixVerse)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-pmarca",
+    "name": "Marc Andreessen (@pmarca, a16z)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-polynoamial",
+    "name": "Noam Brown (@polynoamial)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-poteto",
+    "name": "Lauren Tan (@poteto)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-random-walker",
+    "name": "Arvind Narayanan (@random_walker)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-replit",
+    "name": "Replit (@Replit)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-rohanpaul-ai",
+    "name": "Rohan Paul (@rohanpaul_ai)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-runwayml",
+    "name": "Runway (@runwayml)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-sainingxie",
+    "name": "谢赛宁 (@sainingxie)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-sakanaailabs",
+    "name": "Sakana AI (@SakanaAILabs)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-sama",
+    "name": "Sam Altman (@sama)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-satyanadella",
+    "name": "Satya Nadella (@satyanadella)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-semianalysis-",
+    "name": "SemiAnalysis (@SemiAnalysis_)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-sensetime-ai",
+    "name": "商汤 SenseTime (@SenseTime_AI)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-sherwinwu",
+    "name": "Sherwin Wu（@sherwinwu）",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-siliconflowai",
+    "name": "硅基流动 SiliconFlow (@SiliconFlowAI)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-spacexai",
+    "name": "SpaceXAI (@SpaceXAI)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-steipete",
+    "name": "Peter Steinberger (@steipete)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-stepfun-ai",
+    "name": "阶跃星辰 StepFun (@StepFun_ai)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-sundarpichai",
+    "name": "Sundar Pichai (@sundarpichai)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-suno",
+    "name": "Suno (@suno)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-swyx",
+    "name": "swyx (@swyx)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-tencenthunyuan",
+    "name": "腾讯混元 (@TencentHunyuan)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-testingcatalog",
+    "name": "Testing Catalog (@testingcatalog)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-thedankoe",
+    "name": "Dan Koe (@thedankoe)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-theworldlabs",
+    "name": "World Labs (@theworldlabs)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-thexpin",
+    "name": "X.PIN (@thexpin)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-thinkymachines",
+    "name": "Thinking Machines (@thinkymachines)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-thom-wolf",
+    "name": "Thomas Wolf（Hugging Face 联创/CSO） (@Thom_Wolf)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-thorstenball",
+    "name": "Thorsten Ball (@thorstenball)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-thsottiaux",
+    "name": "Tibo (@thsottiaux)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-tianyi",
+    "name": "Tianyi Cui（@tianyi）",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-trq212",
+    "name": "Thariq (@trq212)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-typesafeai",
+    "name": "@typesafeai",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-unitreerobotics",
+    "name": "宇树 Unitree (@UnitreeRobotics)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-unslothai",
+    "name": "Unsloth (@UnslothAI)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-viggleai",
+    "name": "Viggle AI (@ViggleAI)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-weijiashi2",
+    "name": "Weijia Shi (@WeijiaShi2)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-willdepue",
+    "name": "Will DePue (@willdepue)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-workbuddy-ai",
+    "name": "Tencent WorkBuddy (@WorkBuddy_AI)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-xiaomimimo",
+    "name": "小米 MiMo (@XiaomiMiMo)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-ylecun",
+    "name": "Yann LeCun (@ylecun)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-yuchenj-uw",
+    "name": "Yuchen Jin (@Yuchenj_UW)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-zachlloydtweets",
+    "name": "Zach Lloyd (@zachlloydtweets)",
+    "kind": "x_search",
+    "tier": "T2",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "x-zai-org",
+    "name": "智谱 Z.ai (@Zai_org)",
+    "kind": "x_search",
+    "tier": "T1_5",
+    "enabled": true,
+    "url": ""
+  },
+  {
+    "id": "yt-a16z",
+    "name": "a16z",
+    "kind": "youtube_channel",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.youtube.com/feeds/videos.xml?channel_id=uc9cn0tupq4dnbty-cbsm8xa"
+  },
+  {
+    "id": "yt-ai-engineer",
+    "name": "AI Engineer",
+    "kind": "youtube_channel",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.youtube.com/feeds/videos.xml?channel_id=uclkpca3kwwd-b59hnr-_lva"
+  },
+  {
+    "id": "yt-ai-jason-z",
+    "name": "AI Jason",
+    "kind": "youtube_channel",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.youtube.com/feeds/videos.xml?channel_id=ucrxsvx9a1mj8l0cmlwkgmvw"
+  },
+  {
+    "id": "yt-ai-superdomain",
+    "name": "AI超元域",
+    "kind": "youtube_channel",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.youtube.com/feeds/videos.xml?channel_id=uciomfkaj4vq_rgx2jot7d8a"
+  },
+  {
+    "id": "yt-andrej-karpathy",
+    "name": "Andrej Karpathy",
+    "kind": "youtube_channel",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.youtube.com/feeds/videos.xml?channel_id=ucxupkjo5mzqn11pqgivyuvq"
+  },
+  {
+    "id": "yt-anthropic",
+    "name": "Anthropic",
+    "kind": "youtube_channel",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.youtube.com/feeds/videos.xml?channel_id=ucrdwwp7ebbv4nwvscipbdoa"
+  },
+  {
+    "id": "yt-caleb-writes-code",
+    "name": "Caleb Writes Code",
+    "kind": "youtube_channel",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.youtube.com/feeds/videos.xml?channel_id=ucuu9je4mhheiyymbdfupsew"
+  },
+  {
+    "id": "yt-dan-koe-talks",
+    "name": "Dan Koe",
+    "kind": "youtube_channel",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.youtube.com/feeds/videos.xml?channel_id=ucwxydyv5stlk-zoxmp2i1lw"
+  },
+  {
+    "id": "yt-dwarkesh-patel",
+    "name": "Dwarkesh Patel",
+    "kind": "youtube_channel",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.youtube.com/feeds/videos.xml?channel_id=ucxl4i9dybrfoabk0xgmbkra"
+  },
+  {
+    "id": "yt-gartner",
+    "name": "Gartner (高德纳全球研究)",
+    "kind": "youtube_channel",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.youtube.com/feeds/videos.xml?channel_id=ucsnx50lygxwv_e5uwzgpgbw"
+  },
+  {
+    "id": "yt-goldman-sachs",
+    "name": "Goldman Sachs",
+    "kind": "youtube_channel",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.youtube.com/feeds/videos.xml?channel_id=ucyz6-taovlaokpsptk4kneg"
+  },
+  {
+    "id": "yt-greg-isenberg",
+    "name": "Greg Isenberg",
+    "kind": "youtube_channel",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.youtube.com/feeds/videos.xml?channel_id=ucpjnbjflyl0-hqtuvox0ibw"
+  },
+  {
+    "id": "yt-hiwonder",
+    "name": "Hiwonder 幻尔科技 (开源机器人与ROS机械臂)",
+    "kind": "youtube_channel",
+    "tier": "T2",
+    "enabled": true,
+    "url": "https://www.youtube.com/feeds/videos.xml?channel_id=ucsq9jmak1mjiz5avqhueydg"
+  },
+  {
+    "id": "yt-idc",
+    "name": "IDC (国际数据公司全球研究)",
+    "kind": "youtube_channel",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.youtube.com/feeds/videos.xml?channel_id=ucpc5zq9_aahvgib4q9lac0g"
+  },
+  {
+    "id": "yt-ilialarchenko",
+    "name": "Ilia Larchenko (机器人与VLA大模型实战)",
+    "kind": "youtube_channel",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.youtube.com/feeds/videos.xml?channel_id=uc7wfx5bg_ad6pxd56b8ivig"
+  },
+  {
+    "id": "yt-it-coffee",
+    "name": "IT咖啡馆",
+    "kind": "youtube_channel",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.youtube.com/feeds/videos.xml?channel_id=ucxlv-kfdqafuj_as9h1lfbw"
+  },
+  {
+    "id": "yt-latent-space",
+    "name": "Latent Space",
+    "kind": "youtube_channel",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.youtube.com/feeds/videos.xml?channel_id=ucxbcwypkk-w3ghd_rz9fzrq"
+  },
+  {
+    "id": "yt-lennys-podcast",
+    "name": "Lenny's Podcast",
+    "kind": "youtube_channel",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.youtube.com/feeds/videos.xml?channel_id=uc6t1o76g0jyxoaoycm153da"
+  },
+  {
+    "id": "yt-lex-clips",
+    "name": "Lex Clips",
+    "kind": "youtube_channel",
+    "tier": "T1",
+    "enabled": true,
+    "url": "ucjifescssxsc_dhc5s7woww"
+  },
+  {
+    "id": "yt-lex-fridman",
+    "name": "Lex Fridman",
+    "kind": "youtube_channel",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.youtube.com/feeds/videos.xml?channel_id=ucshzkyawb77ixddsgog4iwa"
+  },
+  {
+    "id": "yt-liam-ottley",
+    "name": "Liam Ottley",
+    "kind": "youtube_channel",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.youtube.com/feeds/videos.xml?channel_id=ucui4jxdamb53gdh-azutpag"
+  },
+  {
+    "id": "yt-lightspeed-vp",
+    "name": "Lightspeed Venture Partners (光速创投)",
+    "kind": "youtube_channel",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.youtube.com/feeds/videos.xml?channel_id=ucwbtfe_6bsb_etmxlw2atlg"
+  },
+  {
+    "id": "yt-lzrshuo",
+    "name": "李自然说",
+    "kind": "youtube_channel",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.youtube.com/feeds/videos.xml?channel_id=ucglul1wdodxutxpazeszhsw"
+  },
+  {
+    "id": "yt-manus-ai",
+    "name": "Manus AI",
+    "kind": "youtube_channel",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.youtube.com/feeds/videos.xml?channel_id=ucqgfqdqifq_lffbgp6z9dqq"
+  },
+  {
+    "id": "yt-mark-workshop",
+    "name": "马克的技术工作坊",
+    "kind": "youtube_channel",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.youtube.com/feeds/videos.xml?channel_id=ucbiebdhsftphsiczy59zzha"
+  },
+  {
+    "id": "yt-matt-pocock",
+    "name": "Matt Pocock",
+    "kind": "youtube_channel",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.youtube.com/feeds/videos.xml?channel_id=ucswg6fsbgzjbwtdf_hmlaow"
+  },
+  {
+    "id": "yt-nate-herk",
+    "name": "Nate Herk | AI Automation",
+    "kind": "youtube_channel",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.youtube.com/feeds/videos.xml?channel_id=uc2ojq-nup8ceehqiroekhba"
+  },
+  {
+    "id": "yt-naval",
+    "name": "Naval",
+    "kind": "youtube_channel",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.youtube.com/feeds/videos.xml?channel_id=uch_dvd10yusghle8g6yjepg"
+  },
+  {
+    "id": "yt-nick-saraev",
+    "name": "Nick Saraev",
+    "kind": "youtube_channel",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.youtube.com/feeds/videos.xml?channel_id=ucbo-kbsjjdg6jwq_mtz_rna"
+  },
+  {
+    "id": "yt-no-priors",
+    "name": "No Priors: AI & Startups",
+    "kind": "youtube_channel",
+    "tier": "T1",
+    "enabled": true,
+    "url": "ucsi7h9hydq40k5mjhncrqvw"
+  },
+  {
+    "id": "yt-openai",
+    "name": "OpenAI",
+    "kind": "youtube_channel",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.youtube.com/feeds/videos.xml?channel_id=ucxzcjldbc09xxgz6gcdrc6a"
+  },
+  {
+    "id": "yt-robonuggets",
+    "name": "Jay E | RoboNuggets",
+    "kind": "youtube_channel",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.youtube.com/feeds/videos.xml?channel_id=ucgscs8mbsqz5sfrkjifwd7q"
+  },
+  {
+    "id": "yt-sequoia-capital",
+    "name": "Sequoia Capital",
+    "kind": "youtube_channel",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.youtube.com/feeds/videos.xml?channel_id=ucwrf0on6unbxrwstn7rcttw"
+  },
+  {
+    "id": "yt-tutu",
+    "name": "TuTu生活志",
+    "kind": "youtube_channel",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.youtube.com/feeds/videos.xml?channel_id=ucuhaukcdkrjyomijqc74zkq"
+  },
+  {
+    "id": "yt-xuan-jiang",
+    "name": "Xuan酱",
+    "kind": "youtube_channel",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.youtube.com/feeds/videos.xml?channel_id=ucwv5qx_b9juirai5fnztfig"
+  },
+  {
+    "id": "yt-y-combinator",
+    "name": "Y Combinator",
+    "kind": "youtube_channel",
+    "tier": "T1",
+    "enabled": true,
+    "url": "https://www.youtube.com/feeds/videos.xml?channel_id=uccefczrl2oaa_ubneo5uowg"
+  },
+  {
+    "id": "yt-yannic-kilcher",
+    "name": "Yannic Kilcher",
+    "kind": "youtube_channel",
+    "tier": "T1",
+    "enabled": true,
+    "url": "uczhmqk67msjgfcctn7xbfew"
+  }
+]

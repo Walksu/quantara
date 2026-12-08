@@ -1,0 +1,16 @@
+[Unit]
+Description=PageSift Web Content Engine
+After=network.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/opt/pagesift
+ExecStart=/opt/pagesift/pagesift --config /opt/pagesift/pagesift.toml serve
+Restart=always
+RestartSec=3
+LimitNOFILE=65536
+MemoryMax=1G
+
+[Install]
+WantedBy=multi-user.target

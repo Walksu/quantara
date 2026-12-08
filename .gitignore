@@ -1,0 +1,41 @@
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+.cache/
+.DS_Store
+.data/
+
+# Web production build
+apps/web/build/
+apps/web/.react-router/
+
+# Font package unpacked to regenerate the report nameplates (docs/customize.md)
+package/
+fontsource-noto-sans-sc-*.tgz
+
+# TypeScript build info
+*.tsbuildinfo
+
+# Scratch and temporary backup files
+scripts/askpass.bat
+*.bak
+*.bak_*
+scratch-*.json
+
+# Deployment archives, binaries, local agent workspaces & secrets
+*.tar.gz
+*.pem
+*.key
+yt-dlp
+myhot.html
+.claude/
+deploy/proxy/config.yaml*
+deploy/proxy/*.log
+scripts/provision-team-key.sql
+scripts/check-key.sql
+scripts/check-members-keys.sql
+scripts/list-all-members.sql
+
+

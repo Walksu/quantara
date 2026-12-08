@@ -1,0 +1,10 @@
+# HTTPS in front of the site: Caddy gets and renews the certificate for SITE_DOMAIN and compresses
+# responses. Point the domain's DNS at this server first.
+{$SITE_DOMAIN}, www.{$SITE_DOMAIN} {
+	encode zstd gzip
+
+	# 信任 CDN 传入的真实用户 IP
+	reverse_proxy web:3000 {
+		header_up X-Real-IP {remote_host}
+	}
+}

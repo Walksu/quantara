@@ -1,0 +1,190 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  computeSignalScore,
+  evaluateDeterministicRule,
+  isPureVisionDemoCandidate,
+} from "../packages/backend/src/frontier/layer2-filter.ts";
+import {
+  computeRubricScore,
+  detectFastTrack,
+} from "../packages/backend/src/frontier/judge.ts";
+import { validatePaperSummary } from "../packages/backend/src/frontier/write-guard.ts";
+import {
+  buildPaperSlug,
+  detectTopLabs,
+  extractArxivIdsFromText,
+  isAffiliationAuthorDuplicate,
+} from "../packages/backend/src/frontier/taxonomy.ts";
+
+test("extractArxivIdsFromText extracts canonical YYMM.NNNNN across arxiv, hf, alphaxiv", () => {
+  const hay = `
+    Check out https://arxiv.org/abs/2611.33468v2 and https://huggingface.co/papers/2612.01234
+    plus https://www.alphaxiv.org/abs/2503.09999 and arXiv:2410.12345.
+  `;
+  assert.deepEqual(
+    extractArxivIdsFromText(hay).sort(),
+    ["2410.12345", "2503.09999", "2611.33468", "2612.01234"],
+  );
+});
+
+test("detectTopLabs strictly matches real affiliations and avoids model name false positives", () => {
+  const real = detectTopLabs("Google DeepMind; Stanford University; Alibaba DAMO Academy");
+  assert.equal(real.isTopLab, true);
+  assert.ok(real.matchedLabs.includes("Google DeepMind"));
+  assert.ok(real.matchedLabs.includes("Stanford"));
+  assert.ok(real.matchedLabs.includes("Alibaba Tongyi"));
+
+  // Model names mentioned inside prose or informal tags must NOT match labs
+  const falsePositive = detectTopLabs("We evaluate Qwen3-8B and DeepSeek-R1 against GPT-4o baselines");
+  assert.equal(falsePositive.isTopLab, false);
+
+  const realDeepSeek = detectTopLabs("Hangzhou DeepSeek-AI Research (@deepseek.com)");
+  assert.equal(realDeepSeek.isTopLab, true);
+  assert.ok(realDeepSeek.matchedLabs.includes("DeepSeek"));
+});
+
+test("isAffiliationAuthorDuplicate catches author names leaked into affiliation field", () => {
+  assert.equal(
+    isAffiliationAuthorDuplicate("Alice Zhang, Bob Li, Carol Wang", "Alice Zhang, Bob Li, Carol Wang, Dave Chen"),
+    true,
+  );
+  assert.equal(
+    isAffiliationAuthorDuplicate("Carnegie Mellon University, Microsoft Research", "Alice Zhang, Bob Li"),
+    false,
+  );
+});
+
+test("isPureVisionDemoCandidate separates pure CV demos from Agent/RL/VLA works", () => {
+  assert.equal(isPureVisionDemoCandidate("4D Gaussian Splatting for Dynamic Video", "cs.CV"), true);
+  assert.equal(isPureVisionDemoCandidate("Agentic Reinforcement Learning for Visual Reasoning", "cs.CV"), false);
+  assert.equal(isPureVisionDemoCandidate("TMin: Post-Training Terminal Agents", "cs.AI"), false);
+});
+
+test("evaluateDeterministicRule enforces 14-day freshness, off-topic verticals, and survey guard", () => {
+  const twentyDaysAgo = new Date(Date.now() - 20 * 86_400_000);
+  assert.equal(
+    evaluateDeterministicRule({
+      title: "Older Paper",
+      abstract: "Details.",
+      sourceTags: ["pwc"],
+      publishedAt: twentyDaysAgo,
+      hfUpvotes: 2,
+    }).reason,
+    "stale_over_14d",
+  );
+
+  assert.equal(
+    evaluateDeterministicRule({
+      title: "A Comprehensive Survey on Reasoning Agents",
+      abstract: "Across agents and RL.",
+      sourceTags: ["hf_daily", "x_scholar", "alphaxiv"],
+    }).drop,
+    false,
+  );
+});
+
+test("computeSignalScore rewards orthogonal co-occurrence and S-tier X scholar resonance", () => {
+  const sTierTwo = computeSignalScore({
+    sourceTags: ["x_scholar", "hf_daily"],
+    hfUpvotes: 20,
+    alphaxivScore: 5,
+    xMentions: 2,
+    xWeightedScore: 6.0,
+    xSTierHits: 2,
+    hasCode: true,
+    isTopLab: true,
+    githubStars: 100,
+  });
+  const lowSignal = computeSignalScore({
+    sourceTags: ["hf_daily"],
+    hfUpvotes: 8,
+    alphaxivScore: 0,
+    xMentions: 0,
+    hasCode: false,
+    isTopLab: false,
+    githubStars: 0,
+  });
+  assert.ok(sTierTwo > lowSignal + 100);
+});
+
+test("computeRubricScore and detectFastTrack behave deterministically", () => {
+  const highRubric = computeRubricScore({
+    has_strong_baseline: { value: true, evidence: "Table 1" },
+    has_ablation: { value: true, evidence: "Section 5" },
+    has_quantitative_gain: { value: true, evidence: "+14.2%" },
+    has_reproducible_artifact: { value: true, evidence: "github" },
+    is_pure_survey_or_opinion: { value: false, evidence: "" },
+    is_narrow_vertical_cv_or_domain: { value: false, evidence: "" },
+  });
+  assert.equal(highRubric, 100);
+
+  const surveyRubric = computeRubricScore({
+    has_strong_baseline: { value: false, evidence: "" },
+    has_ablation: { value: false, evidence: "" },
+    has_quantitative_gain: { value: false, evidence: "" },
+    has_reproducible_artifact: { value: false, evidence: "" },
+    is_pure_survey_or_opinion: { value: true, evidence: "survey" },
+    is_narrow_vertical_cv_or_domain: { value: false, evidence: "" },
+  });
+  assert.equal(surveyRubric, 0);
+
+  assert.equal(
+    detectFastTrack({
+      x_s_tier_hits: 3,
+      hf_rank: 12,
+      alphaxiv_score: 0,
+      x_mentions: 3,
+      x_handles: [],
+      is_top_lab: false,
+      source_tags: ["x_scholar"],
+    }).isFastTrack,
+    true,
+  );
+
+  assert.equal(
+    detectFastTrack({
+      x_s_tier_hits: 1,
+      hf_rank: 4,
+      alphaxiv_score: 12,
+      x_mentions: 1,
+      x_handles: [],
+      is_top_lab: false,
+      source_tags: ["hf_daily", "alphaxiv"],
+    }).isFastTrack,
+    true,
+  );
+});
+
+test("validatePaperSummary blocks fluff/machine translation and enforces 2+ quantitative points", () => {
+  const bad = validatePaperSummary({
+    titleZh: "代理强化学习无需样本突破",
+    summaryZh: "本文具有重要意义。",
+    curatorTakeZh: "研究团队开辟了新的途径。",
+    keyPoints: [
+      { leadZh: "方法：", bodyZh: "表现出色。" },
+      { leadZh: "结果：", bodyZh: "提升了效果。" },
+    ],
+  });
+  assert.ok(bad.length >= 4);
+
+  const good = validatePaperSummary({
+    titleZh: "TMin：低算力终端智能体强化学习与奖励作弊研究",
+    summaryZh: "4 张 H100 训练 72 小时复现终端智能体后训练，TerminalBench 通过率提升 11.4%。",
+    curatorTakeZh: "研究团队开源了一套仅需 4 卡 H100 的终端智能体 RL 配方，首次定位了长程命令执行中的奖励作弊模式。",
+    keyPoints: [
+      { leadZh: "核心机制：", bodyZh: "采用轨迹截断与过程验证器替代二值终局奖励。" },
+      { leadZh: "实验规模：", bodyZh: "基于 Qwen3-8B 在 4 卡 H100 训练 72 小时，对比 GRPO 基线。" },
+      { leadZh: "定量结果：", bodyZh: "TerminalBench 通过率从 24.1% 提升至 35.5%（+11.4%）。" },
+      { leadZh: "局限与边界：", bodyZh: "仅在 Linux 容器沙箱验证，长上下文超过 32K 时推理延迟增长 1.8x。" },
+    ],
+  });
+  assert.deepEqual(good, []);
+});
+
+test("buildPaperSlug generates clean URL-safe slug", () => {
+  assert.equal(
+    buildPaperSlug("Learning from Recurrence: Depth-Induced Preferences", "2611.33468"),
+    "learning-from-recurrence-depth-induced-preferences-2611-33468",
+  );
+});

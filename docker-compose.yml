@@ -1,0 +1,170 @@
+# docker compose up -d --build     → http://localhost:3000   (the admin is at /admin)
+# docker compose --profile https up -d --build   → HTTPS for SITE_DOMAIN through Caddy
+name: aihot
+
+x-logging: &logging
+  logging:
+    driver: "json-file"
+    options:
+      max-size: "20m"
+      max-file: "3"
+
+x-app: &app
+  <<: *logging
+  build:
+    context: .
+    args:
+      NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmmirror.com}
+  image: aihot-app
+  env_file: .env
+  restart: unless-stopped
+  environment: &app-env
+    NODE_ENV: production
+    DATABASE_URL: postgres://aihot:${POSTGRES_PASSWORD:-aihot}@pgbouncer:5432/aihot
+    AIHOT_DATA_DIR: /data
+    API_BASE_URL: http://api:3001
+    LOCAL_ROUTER_URL: http://web:3000
+  volumes:
+    - data:/data
+    - ./yt-dlp:/usr/local/bin/yt-dlp:ro
+  depends_on:
+    db:
+      condition: service_healthy
+    pgbouncer:
+      condition: service_started
+
+services:
+  proxy:
+    <<: *logging
+    image: metacubex/mihomo:latest
+    restart: unless-stopped
+    volumes:
+      - ./deploy/proxy:/root/.config/mihomo
+    command: ["-d", "/root/.config/mihomo"]
+
+  db:
+    <<: *logging
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: aihot
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-aihot}
+      POSTGRES_DB: aihot
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aihot -d aihot"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  # High-performance transaction connection pooler for scaling to 100K+ DAU
+  pgbouncer:
+    <<: *logging
+    image: edoburu/pgbouncer:latest
+    restart: unless-stopped
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_USER: aihot
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-aihot}
+      DB_NAME: aihot
+      POOL_MODE: transaction
+      AUTH_TYPE: scram-sha-256
+      MAX_CLIENT_CONN: "5000"
+      DEFAULT_POOL_SIZE: "25"
+      MIN_POOL_SIZE: "5"
+      RESERVE_POOL_SIZE: "5"
+      IGNORE_STARTUP_PARAMETERS: "extra_float_digits,jit"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # Applies the database migrations and seeds the topics and demo sources, then exits.
+  # Migrations bypass PgBouncer and connect directly to PostgreSQL.
+  setup:
+    <<: *app
+    restart: "no"
+    environment:
+      <<: *app-env
+      DATABASE_URL: postgres://aihot:${POSTGRES_PASSWORD:-aihot}@db:5432/aihot
+    command: ["sh", "-c", "node scripts/migrate.ts && node scripts/seed.ts"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *app
+    command: ["node", "apps/api/src/main.ts"]
+    environment:
+      <<: *app-env
+      API_HOST: 0.0.0.0
+      API_PORT: "3001"
+    cpus: 1.8
+    mem_limit: 1024m
+    deploy:
+      resources:
+        limits:
+          cpus: '1.80'
+          memory: 1024M
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+
+  worker:
+    <<: *app
+    command: ["node", "apps/worker/src/main.ts"]
+    cpus: 1.2
+    mem_limit: 650m
+    deploy:
+      resources:
+        limits:
+          cpus: '1.20'
+          memory: 650M
+        reservations:
+          cpus: '0.10'
+          memory: 150M
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+
+  web:
+    <<: *app
+    command: ["node", "apps/web/server.ts"]
+    environment:
+      <<: *app-env
+      WEB_HOST: 0.0.0.0
+      WEB_PORT: "3000"
+    ports:
+      - "${PORT:-3000}:3000"
+    cpus: 2.0
+    mem_limit: 1024m
+    deploy:
+      resources:
+        limits:
+          cpus: '2.00'
+          memory: 1024M
+    depends_on:
+      api:
+        condition: service_started
+
+  caddy:
+    <<: *logging
+    image: caddy:2-alpine
+    profiles: ["https"]
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN:-localhost}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+    depends_on:
+      - web
+
+volumes:
+  db: {}
+  data: {}
+  caddy: {}
