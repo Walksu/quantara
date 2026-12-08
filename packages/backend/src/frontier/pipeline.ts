@@ -136,7 +136,7 @@ export async function getAdminFrontierOverview(opts: { issueDate?: string; stage
              review_status, review_tags, review_note, reviewed_by, reviewed_at
       FROM frontier_candidates
       WHERE issue_date = ${activeDate}::date
-      ORDER BY final_score DESC, signal_score DESC, id ASC
+      ORDER BY (tier_bucket = 'fast_track' OR is_fast_track) DESC, final_score DESC, signal_score DESC, id ASC
     `;
   } else if (stage === "reserve") {
     candidates = await sql`
@@ -213,7 +213,7 @@ export async function getAdminFrontierOverview(opts: { issueDate?: string; stage
       LEFT JOIN frontier_papers p ON p.candidate_id = c.id
       WHERE c.issue_date = ${activeDate}::date
         AND c.tier_bucket IN ('fast_track', 'shortlist')
-      ORDER BY (c.tier_bucket = 'fast_track') DESC, c.final_score DESC, c.signal_score DESC
+      ORDER BY (c.tier_bucket = 'fast_track' OR c.is_fast_track) DESC, c.final_score DESC, c.signal_score DESC
     `;
   }
 

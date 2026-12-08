@@ -21,6 +21,23 @@ const FactCheckOutputSchema = z.object({
 
 export type FactCheckResult = z.infer<typeof FactCheckOutputSchema>;
 
+const PLACEHOLDER_RE = /用简洁中文|说明具体错误|具体错误描述|placeholder|待核实|待填写|^\.\.\.$/i;
+
+/**
+ * Strips model-leaked template placeholder issues and flips status to "passed" if no real issues remain.
+ */
+export function sanitizeFactCheckResult(raw: FactCheckResult): FactCheckResult {
+  const cleanedIssues = (raw.issues ?? []).filter((item) => {
+    const p = item.problem?.trim() ?? "";
+    const cText = item.claim?.trim() ?? "";
+    return p.length >= 6 && !PLACEHOLDER_RE.test(p) && !PLACEHOLDER_RE.test(cText);
+  });
+  return {
+    status: cleanedIssues.length > 0 ? "flagged" : "passed",
+    issues: cleanedIssues,
+  };
+}
+
 /**
  * Independent AI Claim & Fact Checker (v2.0 Stage 5 verify.ts).
  * Cross-checks generated curator_take & key_points strictly against verified affiliations & extracted_sections.
@@ -62,9 +79,8 @@ DO NOT FLAG (must return "passed") for:
 - Omitting minor qualifiers (like "using rule-based verifiers") in a short summary as long as no false claim is made.
 
 Return strictly valid JSON:
-{"status": "passed", "issues": []}
-or
-{"status": "flagged", "issues": [{"claim": "...", "problem": "用简洁中文说明具体错误", "quote_from_paper": "..."}]}`;
+- If there are NO concrete factual errors, return {"status": "passed", "issues": []}.
+- Only when there is an explicit numeric mismatch, misattributed institution, or unsupported claim, return {"status": "flagged", "issues": [{"claim": "<exact quote from briefing>", "problem": "<concise Chinese description of the specific numeric or institutional discrepancy; never output template wording>", "quote_from_paper": "<exact supporting sentence from paper>"}]}.`;
 
   const draft = c.draft_payload;
   const user = `Paper: arXiv:${c.arxiv_id ?? c.id} — ${c.title}
@@ -96,14 +112,15 @@ Limitations: ${sections.limitations.slice(0, 1000)}`;
     attemptTag: "verify-v2",
   });
   await markReceiptsCompleted([res.receiptId]);
+  const sanitized = sanitizeFactCheckResult(res.data);
 
   await sql`
     UPDATE frontier_candidates
-    SET fact_check_status = ${res.data.status},
-        fact_check_notes = ${sql.json({ issues: res.data.issues } as never)},
+    SET fact_check_status = ${sanitized.status},
+        fact_check_notes = ${sql.json({ issues: sanitized.issues } as never)},
         updated_at = now()
     WHERE id = ${c.id}
   `;
 
-  return res.data;
+  return sanitized;
 }

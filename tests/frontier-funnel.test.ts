@@ -11,6 +11,8 @@ import {
   detectFastTrack,
 } from "../packages/backend/src/frontier/judge.ts";
 import { validatePaperSummary } from "../packages/backend/src/frontier/write-guard.ts";
+import { isEligibleL1Candidate } from "../packages/backend/src/frontier/layer1-recall.ts";
+import { sanitizeFactCheckResult } from "../packages/backend/src/frontier/verify.ts";
 import {
   buildPaperSlug,
   detectTopLabs,
@@ -251,4 +253,34 @@ test("buildPaperSlug generates clean URL-safe slug", () => {
     buildPaperSlug("Learning from Recurrence: Depth-Induced Preferences", "2611.33468"),
     "learning-from-recurrence-depth-induced-preferences-2611-33468",
   );
+});
+
+test("isEligibleL1Candidate blocks non-AI disciplines, stub titles, and >45d stale papers", () => {
+  const now = Date.now();
+  assert.equal(isEligibleL1Candidate({ title: "arXiv:2612.00001", primaryCategory: "cs.AI" }, now), false);
+  assert.equal(isEligibleL1Candidate({ title: "Quantum Spin Liquids", primaryCategory: "quant-ph" }, now), false);
+  assert.equal(
+    isEligibleL1Candidate({ title: "Old 2018 Paper", primaryCategory: "cs.CL", publishedAt: new Date("2018-07-10") }, now),
+    false,
+  );
+  assert.equal(
+    isEligibleL1Candidate({ title: "Fresh Agent Paper", primaryCategory: "cs.AI", publishedAt: new Date(now - 5 * 86_400_000) }, now),
+    true,
+  );
+});
+
+test("sanitizeFactCheckResult drops leaked template placeholders and resets to passed", () => {
+  const leaked = sanitizeFactCheckResult({
+    status: "flagged",
+    issues: [{ claim: "something", problem: "用简洁中文说明具体错误", quote_from_paper: "..." }],
+  });
+  assert.equal(leaked.status, "passed");
+  assert.equal(leaked.issues.length, 0);
+
+  const realError = sanitizeFactCheckResult({
+    status: "flagged",
+    issues: [{ claim: "提升40%", problem: "原文实验表显示仅提升 14.2%，并非 40%", quote_from_paper: "+14.2%" }],
+  });
+  assert.equal(realError.status, "flagged");
+  assert.equal(realError.issues.length, 1);
 });

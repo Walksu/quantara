@@ -693,6 +693,22 @@ async function enrichMetadataBatch(candidates: Map<string, MergedCandidate>): Pr
   }
 }
 
+const ALLOWED_AI_CATEGORIES = new Set([
+  "cs.AI", "cs.CL", "cs.LG", "cs.CV", "cs.RO",
+  "cs.SE", "cs.MA", "cs.IR", "cs.NE", "cs.HC", "cs.SY", "stat.ML",
+]);
+const MAX_L1_AGE_MS = 45 * 24 * 60 * 60 * 1000;
+
+export function isEligibleL1Candidate(
+  c: { title?: string | null; primaryCategory?: string | null; publishedAt?: Date | null },
+  nowMs = Date.now(),
+): boolean {
+  if (!c.title || c.title.startsWith("arXiv:")) return false;
+  if (c.primaryCategory && !ALLOWED_AI_CATEGORIES.has(c.primaryCategory)) return false;
+  if (c.publishedAt && nowMs - c.publishedAt.getTime() > MAX_L1_AGE_MS) return false;
+  return true;
+}
+
 export interface Layer1Result {
   issueDate: string;
   recalledTotal: number;
@@ -772,8 +788,9 @@ async function mergeAndUpsertSignals(issueDate: string, allSignals: RecalledSign
 
   await enrichMetadataBatch(merged);
 
-  // Filter out empty stub titles if arXiv API failed completely
-  const validList = [...merged.values()].filter((c) => c.title && !c.title.startsWith("arXiv:"));
+  // Filter out empty stubs, non-AI categories, and >45-day stale papers before L1 DB persistence
+  const nowMs = Date.now();
+  const validList = [...merged.values()].filter((c) => isEligibleL1Candidate(c, nowMs));
 
   await sql`
     INSERT INTO frontier_issues (issue_date, status)
