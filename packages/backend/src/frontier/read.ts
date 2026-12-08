@@ -96,6 +96,7 @@ export async function loadFrontierFeed(opts: {
   topic?: string | null;
   list?: string | null;
   month?: string | null;
+  date?: string | null;
   q?: string | null;
   page?: number;
   pageSize?: number;
@@ -106,7 +107,10 @@ export async function loadFrontierFeed(opts: {
 
   const topicFilter = opts.topic?.trim() || null;
   const listFilter = opts.list?.trim() || null;
-  const monthFilter = opts.month?.trim() && /^\d{4}-\d{2}$/.test(opts.month.trim()) ? opts.month.trim() : null;
+  const rawMonth = opts.month?.trim() || "";
+  const yearFilter = /^\d{4}$/.test(rawMonth) ? rawMonth : null;
+  const monthFilter = /^\d{4}-\d{2}$/.test(rawMonth) ? rawMonth : null;
+  const dateFilter = opts.date?.trim() && /^\d{4}-\d{2}-\d{2}$/.test(opts.date.trim()) ? opts.date.trim() : null;
   const qFilter = opts.q?.trim() ? `%${opts.q.trim()}%` : null;
 
   const [stats, topicCountRows, rows, countRow] = await Promise.all([
@@ -131,7 +135,9 @@ export async function loadFrontierFeed(opts: {
       WHERE p.status = 'published'
         AND (${topicFilter}::text IS NULL OR p.topic_id = ${topicFilter})
         AND (${listFilter}::text IS NULL OR ${listFilter} = ANY(p.reading_list_ids))
+        AND (${yearFilter}::text IS NULL OR to_char(p.issue_date, 'YYYY') = ${yearFilter})
         AND (${monthFilter}::text IS NULL OR to_char(p.issue_date, 'YYYY-MM') = ${monthFilter})
+        AND (${dateFilter}::text IS NULL OR p.issue_date = ${dateFilter}::date)
         AND (
           ${qFilter}::text IS NULL
           OR p.title_en ILIKE ${qFilter}
@@ -151,7 +157,9 @@ export async function loadFrontierFeed(opts: {
       WHERE p.status = 'published'
         AND (${topicFilter}::text IS NULL OR p.topic_id = ${topicFilter})
         AND (${listFilter}::text IS NULL OR ${listFilter} = ANY(p.reading_list_ids))
+        AND (${yearFilter}::text IS NULL OR to_char(p.issue_date, 'YYYY') = ${yearFilter})
         AND (${monthFilter}::text IS NULL OR to_char(p.issue_date, 'YYYY-MM') = ${monthFilter})
+        AND (${dateFilter}::text IS NULL OR p.issue_date = ${dateFilter}::date)
         AND (
           ${qFilter}::text IS NULL
           OR p.title_en ILIKE ${qFilter}

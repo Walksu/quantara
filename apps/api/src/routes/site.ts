@@ -275,6 +275,7 @@ export function registerSite(app: FastifyInstance) {
       topic: q.topic ?? null,
       list: q.list ?? null,
       month: q.month ?? null,
+      date: q.date ?? null,
       q: q.q ?? null,
       page: Number(q.page) || 1,
       pageSize: Number(q.pageSize) || 24,

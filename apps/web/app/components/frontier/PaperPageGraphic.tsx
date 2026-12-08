@@ -60,7 +60,7 @@ export function PaperPageGraphic({
           {isEn ? "PAPER OF THE DAY" : "今日头条论文"}
         </span>
         {imgUrl ? (
-          <div className="h-[290px] w-full overflow-hidden border border-line-soft bg-white">
+          <div className="h-[320px] sm:h-[348px] w-full overflow-hidden border border-line-soft bg-white">
             <img
               src={imgUrl}
               alt={`${paper.titleEn} preview`}
@@ -69,19 +69,19 @@ export function PaperPageGraphic({
             />
           </div>
         ) : (
-          <div className="p-2">
+          <div className="min-h-[300px] p-3">
             <div className="text-right font-mono text-[9px] text-ink-4">Preprint · arXiv:{paper.arxivId}</div>
-            <div className="mt-3 text-center font-serif text-[13.5px] font-semibold leading-snug text-ink">
+            <div className="mt-4 text-center font-serif text-[14.5px] font-semibold leading-snug text-ink">
               {paper.titleEn}
             </div>
-            <div className="mt-2 text-center font-serif text-[10px] text-ink-3">{paper.authors}</div>
+            <div className="mt-2.5 text-center font-serif text-[10.5px] text-ink-3">{paper.authors}</div>
             {paper.affiliations && (
-              <div className="mt-0.5 text-center font-serif text-[9px] text-ink-4">{paper.affiliations}</div>
+              <div className="mt-1 text-center font-serif text-[9.5px] text-ink-4">{paper.affiliations}</div>
             )}
-            <div className="mt-3 border-t border-line-soft pt-2.5 text-center font-serif text-[9.5px] font-semibold uppercase tracking-wider text-ink-2">
+            <div className="mt-4 border-t border-line-soft pt-3 text-center font-serif text-[10px] font-semibold uppercase tracking-wider text-ink-2">
               Abstract
             </div>
-            <p className="mt-1 line-clamp-5 font-serif text-[9.5px] leading-[1.55] text-ink-3">
+            <p className="mt-1.5 line-clamp-6 font-serif text-[10px] leading-[1.6] text-ink-3">
               {paper.abstractEn}
             </p>
           </div>
@@ -114,7 +114,7 @@ export function PaperPageGraphic({
 
   // Card thumbnail (top-cropped first page preview)
   return (
-    <div className="h-[144px] w-full overflow-hidden border border-line bg-surface transition-colors group-hover:border-ink-4">
+    <div className="h-[164px] w-full overflow-hidden border border-line bg-surface transition-colors group-hover:border-ink-4">
       {imgUrl ? (
         <img
           src={imgUrl}

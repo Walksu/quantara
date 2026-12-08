@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link, useLoaderData } from "react-router";
 import { SITE } from "@aihot/industry/site";
 import { apiGet } from "../lib/api.server";
@@ -63,10 +63,17 @@ export default function FrontierPaperDetailPage() {
   const [askError, setAskError] = useState<string | null>(null);
   const [qaHistory, setQaHistory] = useState<Array<{ q: string; a: string }>>([]);
   const [copiedBib, setCopiedBib] = useState(false);
+  const askInputRef = useRef<HTMLTextAreaElement>(null);
 
-  const handleAsk = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const qText = question.trim();
+  const focusAskBox = (prefill?: string) => {
+    if (prefill) setQuestion(prefill);
+    const el = document.getElementById("ask-paper-box");
+    el?.scrollIntoView({ behavior: "smooth", block: "center" });
+    setTimeout(() => askInputRef.current?.focus(), 200);
+  };
+
+  const askQuestion = async (rawQ: string) => {
+    const qText = rawQ.trim();
     if (!qText || askLoading) return;
     setAskLoading(true);
     setAskError(null);
@@ -89,6 +96,11 @@ export default function FrontierPaperDetailPage() {
     }
   };
 
+  const handleAsk = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await askQuestion(question);
+  };
+
   const handleCopyBibtex = () => {
     if (typeof navigator !== "undefined" && navigator.clipboard) {
       navigator.clipboard.writeText(buildBibtex(paper)).catch(() => {});
@@ -106,7 +118,7 @@ export default function FrontierPaperDetailPage() {
             ← {isEn ? "All papers" : "全部前沿论文"}
           </Link>
           <span>/</span>
-          <Link to={l("/frontier")} className="text-ink-3 transition-colors hover:text-accent">
+          <Link to={l(`/frontier?date=${encodeURIComponent(paper.issueDate)}`)} className="text-ink-3 transition-colors hover:text-accent">
             {isEn
               ? `Daily Issue ${paper.issueNumber ?? ""} · ${paper.issueDate}`
               : `每日精选第 ${paper.issueNumber ?? 1} 期 · ${paper.issueDate}`}
@@ -142,17 +154,18 @@ export default function FrontierPaperDetailPage() {
           )}
 
           <div className="mt-5 mb-8 flex flex-wrap items-center gap-3">
-            <a
-              href="#ask-paper-box"
-              className="inline-flex items-center gap-2 border border-accent bg-accent px-4 py-2 text-[13px] font-medium text-white transition-opacity hover:opacity-90"
+            <button
+              type="button"
+              onClick={() => focusAskBox()}
+              className="inline-flex cursor-pointer items-center gap-2 border border-accent bg-accent px-4 py-2 text-[13px] font-medium text-white transition-opacity hover:opacity-90"
             >
               <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9">
                 <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
                 <path d="M8 9h8" />
                 <path d="M8 13h5" />
               </svg>
-              <span>{isEn ? "Ask this Paper" : "向这篇论文提问"}</span>
-            </a>
+              <span>{isEn ? "Chat with Paper" : "向这篇论文提问"}</span>
+            </button>
             <a
               href={paper.pdfUrl}
               target="_blank"
@@ -201,8 +214,35 @@ export default function FrontierPaperDetailPage() {
               </h2>
             </div>
 
+            <div className="mt-2.5 flex flex-wrap gap-1.5">
+              {(isEn
+                ? [
+                    "What are the core contributions & baselines?",
+                    "What did the ablation studies prove?",
+                    "What are the compute costs and limitations?",
+                  ]
+                : [
+                    "核心创新点与强基线对比结果是什么？",
+                    "消融实验分别验证了哪些模块？",
+                    "主要局限性与算力开销有哪些？",
+                  ]
+              ).map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  disabled={askLoading}
+                  onClick={() => void askQuestion(preset)}
+                  className="cursor-pointer border border-[#D7CEF7] bg-white/80 px-2.5 py-1 text-[11.5px] text-ink-2 transition-colors hover:border-accent hover:text-accent disabled:opacity-50"
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
+
             <form onSubmit={handleAsk} className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end">
               <textarea
+                id="ask-paper-input"
+                ref={askInputRef}
                 rows={3}
                 maxLength={1000}
                 value={question}
@@ -279,10 +319,35 @@ export default function FrontierPaperDetailPage() {
 
         {/* Right Sidebar (320px) */}
         <aside className="space-y-8">
+          {/* Interactive Actions (mirrors DAIR.AI top-right block without non-functional links) */}
+          <div>
+            <h4 className="border-b border-line pb-3 font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-ink-3">
+              {isEn ? "INTERACT WITH PAPER" : "论文交互工具"}
+            </h4>
+            <div className="divide-y divide-line-soft">
+              <button
+                type="button"
+                onClick={() => focusAskBox(isEn ? "Explain the core mechanism and main experimental takeaways simply." : "请用通俗清晰的结构拆解本文的核心机制与实验结论。")}
+                className="flex w-full cursor-pointer items-center justify-between py-3 text-left font-serif text-[16px] text-ink transition-colors hover:text-accent"
+              >
+                <span>{isEn ? "Explain this paper" : "AI 精读拆解这篇论文"}</span>
+                <span className="font-mono text-ink-3">→</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => focusAskBox(isEn ? "List all key quantitative gains, baselines, and ablation results." : "列出本文与基线对比的全部关键量化指标及消融结果。")}
+                className="flex w-full cursor-pointer items-center justify-between py-3 text-left font-serif text-[16px] text-ink transition-colors hover:text-accent"
+              >
+                <span>{isEn ? "Extract benchmarks & ablations" : "提取核心指标与消融"}</span>
+                <span className="font-mono text-ink-3">→</span>
+              </button>
+            </div>
+          </div>
+
           {/* Links */}
           <div>
             <h4 className="border-b border-line pb-3 font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-ink-3">
-              {isEn ? "LINKS & CITATION" : "原文、代码与引用"}
+              {isEn ? "LINKS" : "原文、代码与引用"}
             </h4>
             <div className="divide-y divide-line-soft">
               <a
@@ -362,6 +427,15 @@ export default function FrontierPaperDetailPage() {
               <div className="flex items-center justify-between py-3">
                 <span className="text-ink-3">{isEn ? "Published" : "发布时间"}</span>
                 <span className="font-serif text-ink">{isEn ? paper.publishedEn : paper.publishedZh}</span>
+              </div>
+              <div className="flex items-center justify-between py-3">
+                <span className="text-ink-3">{isEn ? "Daily Issue" : "日刊期次"}</span>
+                <Link
+                  to={l(`/frontier?date=${encodeURIComponent(paper.issueDate)}`)}
+                  className="font-serif text-ink transition-colors hover:text-accent"
+                >
+                  {isEn ? `Issue ${paper.issueNumber ?? 1} · ${paper.issueDate}` : `第 ${paper.issueNumber ?? 1} 期 · ${paper.issueDate}`}
+                </Link>
               </div>
               <div className="flex items-center justify-between py-3">
                 <span className="text-ink-3">{isEn ? "Venue" : "来源收录"}</span>

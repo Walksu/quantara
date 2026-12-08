@@ -35,7 +35,7 @@ const EMPTY_FEED: FrontierFeedData = {
 export async function loader({ request }: { request: Request }) {
   const url = new URL(request.url);
   const qs = new URLSearchParams();
-  for (const key of ["topic", "list", "month", "q", "page"]) {
+  for (const key of ["topic", "list", "month", "date", "q", "page"]) {
     const val = url.searchParams.get(key);
     if (val) qs.set(key, val);
   }
@@ -51,7 +51,7 @@ export function meta({ location }: { location?: { pathname: string } } = {}) {
   return pageMeta({
     title: isEn ? "AI Papers of the Day" : "每日 AI 论文精选",
     description: isEn
-      ? `${SITE.name} — Every paper worth reading in AI, hand-picked one week at a time.`
+      ? `${SITE.name} — Every paper worth reading in AI, hand-picked one day at a time.`
       : `${SITE.nameZh} — 每一篇值得精读的 AI 论文，每日严选呈现。`,
     path: isEn ? "/en/frontier" : "/frontier",
   });
@@ -67,6 +67,7 @@ export default function FrontierResearchPage() {
   const selectedTopic = searchParams.get("topic");
   const selectedList = searchParams.get("list");
   const selectedMonth = searchParams.get("month");
+  const selectedDate = searchParams.get("date");
   const urlQuery = searchParams.get("q") ?? "";
   const [queryInput, setQueryInput] = useState(urlQuery);
 
@@ -96,9 +97,22 @@ export default function FrontierResearchPage() {
     updateFilter({ q: queryInput.trim() || null });
   };
 
+  const hasFilter = Boolean(selectedTopic || selectedList || selectedMonth || selectedDate || urlQuery.trim());
   const featuredPaper = papers.find((p) => p.featured) ?? papers[0] ?? null;
-  const gridPapers = featuredPaper ? papers.filter((p) => p.slug !== featuredPaper.slug) : [];
-  const hasFilter = Boolean(selectedTopic || selectedList || selectedMonth || urlQuery.trim());
+  const showHero = feed.page === 1 && !hasFilter && Boolean(featuredPaper);
+  const gridPapers = showHero && featuredPaper ? papers.filter((p) => p.slug !== featuredPaper.slug) : papers;
+
+  // Group archive months into Year rows matching DAIR.AI's `2026 | N days` sidebar rhythm
+  const archiveYearsMap = new Map<string, { year: string; days: number; papers: number }>();
+  for (const m of stats.archiveMonths) {
+    const y = m.year || m.ym.slice(0, 4);
+    if (!y) continue;
+    const prev = archiveYearsMap.get(y) ?? { year: y, days: 0, papers: 0 };
+    prev.days += m.days;
+    prev.papers += m.papers;
+    archiveYearsMap.set(y, prev);
+  }
+  const archiveYears = [...archiveYearsMap.values()].sort((a, b) => b.year.localeCompare(a.year));
 
   const bars = stats.dailyBars;
   const maxBar = Math.max(1, ...bars.map((b) => b.papers));
@@ -110,13 +124,13 @@ export default function FrontierResearchPage() {
       <div className="flex flex-wrap items-center justify-between gap-2 pb-3 font-mono text-[11px] uppercase tracking-[0.12em] text-ink-3">
         <span>
           {isEn
-            ? `QUANTARA · CURATED DAILY SINCE ${stats.sinceDate}`
-            : `QUANTARA · 每日严选 AI 前沿论文（一天一期）`}
+            ? `QUANTARA · CURATED DAILY SINCE ${stats.sinceYear}`
+            : `QUANTARA · 每日严选 AI 论文（始于 ${stats.sinceYear}）`}
         </span>
         <span className="tabular-nums">
           {isEn
-            ? `ISSUE ${displayIssueNo} · ${stats.latestDate}`
-            : `第 ${displayIssueNo} 期 · ${stats.latestDate}`}
+            ? `ISSUE ${displayIssueNo} · ${feed.activeIssueDate ?? stats.latestDate}`
+            : `第 ${displayIssueNo} 期 · ${feed.activeIssueDate ?? stats.latestDate}`}
         </span>
       </div>
 
@@ -138,8 +152,8 @@ export default function FrontierResearchPage() {
           <div>
             <p className="font-serif text-[17px] leading-[1.45] text-ink-2">
               {isEn
-                ? "Every paper worth reading in AI, hand-picked one week at a time."
-                : "每一篇值得精读的 AI 论文，每日严选呈现。"}
+                ? "Every paper worth reading in AI, hand-picked one day at a time."
+                : "每一篇值得精读的 AI 论文，每日严选一篇接一篇呈现。"}
             </p>
           </div>
 
@@ -278,16 +292,16 @@ export default function FrontierResearchPage() {
             </div>
           </div>
 
-          {/* ARCHIVE (Adapted to Daily Issues: 1 issue per day) */}
+          {/* ARCHIVE (Year buckets adapted to Daily Issues: 1 issue per day) */}
           <div className="mt-8">
             <div className="flex items-center justify-between border-b border-line pb-2.5">
               <h4 className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-ink-3">
                 {isEn ? "ARCHIVE" : "往期归档"}
               </h4>
-              {selectedMonth && (
+              {(selectedMonth || selectedDate) && (
                 <button
                   type="button"
-                  onClick={() => updateFilter({ month: null })}
+                  onClick={() => updateFilter({ month: null, date: null })}
                   className="cursor-pointer font-mono text-[10px] uppercase text-accent hover:underline"
                 >
                   {isEn ? "ALL" : "全部"}
@@ -295,18 +309,18 @@ export default function FrontierResearchPage() {
               )}
             </div>
             <div className="divide-y divide-line-soft">
-              {stats.archiveMonths.length === 0 ? (
+              {archiveYears.length === 0 ? (
                 <div className="py-3 font-mono text-[11.5px] text-ink-4">
                   {isEn ? "First issue pending" : "首批期刊整理中"}
                 </div>
               ) : (
-                stats.archiveMonths.map((m) => {
-                  const active = selectedMonth === m.ym;
+                archiveYears.map((yr) => {
+                  const active = selectedMonth === yr.year;
                   return (
                     <button
-                      key={m.ym}
+                      key={yr.year}
                       type="button"
-                      onClick={() => updateFilter({ month: active ? null : m.ym })}
+                      onClick={() => updateFilter({ month: active ? null : yr.year, date: null })}
                       className="group flex w-full cursor-pointer items-baseline justify-between gap-2 py-2.5 text-left transition-colors"
                     >
                       <span
@@ -314,10 +328,10 @@ export default function FrontierResearchPage() {
                           active ? "font-medium text-accent" : "text-ink group-hover:text-accent"
                         }`}
                       >
-                        {m.ym}
+                        {yr.year}
                       </span>
                       <span className="shrink-0 font-mono text-[11.5px] tabular-nums text-ink-3">
-                        {isEn ? `${m.days} days` : `${m.days} 期`}
+                        {isEn ? `${yr.days} days` : `${yr.days} 期`}
                       </span>
                     </button>
                   );
@@ -329,7 +343,7 @@ export default function FrontierResearchPage() {
 
         {/* Center Main Column */}
         <main className="min-w-0 py-6 lg:pl-8">
-          {!featuredPaper ? (
+          {papers.length === 0 ? (
             <div className="border border-line bg-surface px-6 py-16 text-center">
               <p className="font-serif text-[20px] text-ink">
                 {hasFilter
@@ -338,12 +352,12 @@ export default function FrontierResearchPage() {
                     : "当前筛选条件下暂无已入选的精选论文。"
                   : isEn
                     ? "No curated frontier issue has been published yet."
-                    : "前沿研究四层漏斗精选池已就绪，首期严选论文正在终端审批发布。"}
+                    : "前沿研究每日精选漏斗已就绪，首期严选论文正在终端审批发布。"}
               </p>
               <p className="mt-2 font-mono text-[12px] text-ink-3">
                 {isEn
-                  ? "Only papers passing our 4-layer peer recall, co-occurrence ranking, listwise tournament & editorial review appear here."
-                  : "仅经由「正交信源召回 → 跨源共现 Top 15 → 同主题分组淘汰赛 → 人工终审」的论文才会收录于此。"}
+                  ? "Only papers passing our 5-stage peer recall, co-occurrence ranking, objective rubric & editorial review appear here."
+                  : "仅经由「多通道正交召回 → 跨源共现评分 → 6 项客观清单核验 → 人工终审」的论文才会收录于此。"}
               </p>
               {hasFilter && (
                 <button
@@ -357,84 +371,96 @@ export default function FrontierResearchPage() {
             </div>
           ) : (
             <>
-              {/* Hero Lead Card: Paper of the Day */}
-              <section className="grid grid-cols-1 gap-6 pb-8 md:grid-cols-[260px_1fr] md:items-start">
-                <Link to={l(`/frontier/${featuredPaper.slug}`)} className="block transition-opacity hover:opacity-95">
-                  <PaperPageGraphic paper={featuredPaper} size="hero" isEn={isEn} />
-                </Link>
-                <div>
-                  <div className="font-mono text-[11px] uppercase tracking-[0.1em] text-ink-3">
-                    <span>{featuredPaper.issueOrder} · {isEn ? featuredPaper.publishedEn : featuredPaper.publishedZh}</span>{" "}
-                    <span className="ml-1.5 font-semibold text-hot">
-                      {isEn ? featuredPaper.topicLabelEn : featuredPaper.topicLabelZh}
-                    </span>
-                  </div>
-                  <Link to={l(`/frontier/${featuredPaper.slug}`)} className="group block">
-                    <h2 className="mt-2 font-serif text-[28px] leading-[1.15] tracking-tight text-ink transition-colors group-hover:text-accent sm:text-[32px]">
-                      {isEn ? featuredPaper.titleEn : featuredPaper.titleZh}
-                    </h2>
+              {/* Hero Lead Card: Paper of the Day (unfiltered page 1 only) */}
+              {showHero && featuredPaper && (
+                <section className="grid grid-cols-1 gap-6 pb-8 md:grid-cols-[276px_1fr] md:items-start">
+                  <Link to={l(`/frontier/${featuredPaper.slug}`)} className="block transition-opacity hover:opacity-95">
+                    <PaperPageGraphic paper={featuredPaper} size="hero" isEn={isEn} />
                   </Link>
-                  <p className="mt-3 font-serif text-[15.5px] leading-[1.6] text-ink-2">
-                    {isEn ? featuredPaper.summaryEn : featuredPaper.summaryZh}
-                  </p>
-                  <div className="mt-5 flex flex-wrap items-center gap-3">
-                    <Link
-                      to={l(`/frontier/${featuredPaper.slug}`)}
-                      className="inline-flex items-center gap-2 border border-line-strong bg-ink px-4 py-2 text-[12.5px] font-medium text-bg transition-colors hover:border-accent hover:bg-accent hover:text-white"
-                    >
-                      <span>{isEn ? "Read the summary" : "阅读精读拆解"}</span>
-                      <span aria-hidden="true">→</span>
-                    </Link>
-                    <a
-                      href={featuredPaper.arxivUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="font-mono text-[11px] uppercase tracking-[0.08em] text-ink-3 hover:text-accent"
-                    >
-                      arXiv:{featuredPaper.arxivId} ↗
-                    </a>
-                  </div>
-                </div>
-              </section>
-
-              {/* Grid Header */}
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-5 pb-3 font-mono text-[11px] uppercase tracking-[0.12em] text-ink-3">
-                <span>
-                  {isEn
-                    ? `ISSUE ${displayIssueNo} · ${feed.total} CURATED PAPERS`
-                    : `第 ${displayIssueNo} 期每日精选 · 共 ${feed.total} 篇`}
-                </span>
-                <Link to={l("/all?category=paper")} className="text-ink-3 transition-colors hover:text-accent">
-                  {isEn ? "RAW PAPER STREAM →" : "原始论文全量流 →"}
-                </Link>
-              </div>
-
-              {/* 3-Column Hairline Paper Card Grid */}
-              <div className="grid grid-cols-1 border-t border-l border-line sm:grid-cols-2 xl:grid-cols-3">
-                {gridPapers.map((paper) => (
-                  <Link
-                    key={paper.slug}
-                    to={l(`/frontier/${paper.slug}`)}
-                    className="group flex flex-col justify-between border-r border-b border-line p-4 transition-colors hover:bg-[rgba(10,10,10,0.015)]"
-                  >
-                    <div>
-                      <PaperPageGraphic paper={paper} size="card" isEn={isEn} />
-                      <h3 className="mt-3.5 line-clamp-2 font-serif text-[17.5px] leading-[1.28] text-ink transition-colors group-hover:text-accent">
-                        {isEn ? paper.titleEn : paper.titleZh}
-                      </h3>
-                      <p className="mt-2 line-clamp-3 text-[12.5px] leading-[1.55] text-ink-3">
-                        {isEn ? paper.summaryEn : paper.summaryZh}
-                      </p>
-                    </div>
-                    <div className="mt-4 flex items-center justify-between font-mono text-[10.5px] uppercase tracking-[0.08em]">
-                      <span className="text-ink-3 tabular-nums">{paper.issueOrder}</span>
-                      <span className="font-medium text-hot">
-                        {isEn ? paper.topicLabelEn : paper.topicLabelZh}
+                  <div>
+                    <div className="font-mono text-[11px] uppercase tracking-[0.1em] text-ink-3">
+                      <span>{featuredPaper.issueOrder} · {isEn ? featuredPaper.publishedEn : featuredPaper.publishedZh}</span>{" "}
+                      <span className="ml-1.5 font-semibold text-hot">
+                        {isEn ? featuredPaper.topicLabelEn : featuredPaper.topicLabelZh}
                       </span>
                     </div>
-                  </Link>
-                ))}
-              </div>
+                    <Link to={l(`/frontier/${featuredPaper.slug}`)} className="group block">
+                      <h2 className="mt-2 font-serif text-[30px] leading-[1.12] tracking-tight text-ink transition-colors group-hover:text-accent sm:text-[36px]">
+                        {isEn ? featuredPaper.titleEn : featuredPaper.titleZh}
+                      </h2>
+                    </Link>
+                    {featuredPaper.affiliations && (
+                      <p className="mt-2 font-mono text-[11.5px] text-ink-3">{featuredPaper.affiliations}</p>
+                    )}
+                    <p className="mt-3 font-serif text-[16px] leading-[1.6] text-ink-2">
+                      {isEn ? featuredPaper.summaryEn : featuredPaper.summaryZh}
+                    </p>
+                    <div className="mt-5 flex flex-wrap items-center gap-3">
+                      <Link
+                        to={l(`/frontier/${featuredPaper.slug}`)}
+                        className="inline-flex items-center gap-2 border border-line-strong bg-ink px-4 py-2 text-[12.5px] font-medium text-bg transition-colors hover:border-accent hover:bg-accent hover:text-white"
+                      >
+                        <span>{isEn ? "Read the summary" : "阅读精读拆解"}</span>
+                        <span aria-hidden="true">→</span>
+                      </Link>
+                      <a
+                        href={featuredPaper.arxivUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-mono text-[11px] uppercase tracking-[0.08em] text-ink-3 hover:text-accent"
+                      >
+                        arXiv:{featuredPaper.arxivId} ↗
+                      </a>
+                    </div>
+                  </div>
+                </section>
+              )}
+
+              {/* Grid Header & 3-Column Hairline Paper Card Grid */}
+              {gridPapers.length > 0 && (
+                <>
+                  <div className={`flex flex-wrap items-center justify-between gap-2 ${showHero ? "border-t border-line pt-5" : ""} pb-3 font-mono text-[11px] uppercase tracking-[0.12em] text-ink-3`}>
+                    <span>
+                      {selectedDate
+                        ? isEn
+                          ? `ISSUE · ${selectedDate} · ${feed.total} PAPERS`
+                          : `日刊期次 · ${selectedDate} · 共 ${feed.total} 篇`
+                        : isEn
+                          ? `ISSUE ${displayIssueNo} · ${feed.total} CURATED PAPERS`
+                          : `第 ${displayIssueNo} 期每日精选 · 共 ${feed.total} 篇`}
+                    </span>
+                    <Link to={l("/all?category=paper")} className="text-ink-3 transition-colors hover:text-accent">
+                      {isEn ? "RAW PAPER STREAM →" : "原始论文全量流 →"}
+                    </Link>
+                  </div>
+
+                  <div className="grid grid-cols-1 border-t border-l border-line sm:grid-cols-2 xl:grid-cols-3">
+                    {gridPapers.map((paper) => (
+                      <Link
+                        key={paper.slug}
+                        to={l(`/frontier/${paper.slug}`)}
+                        className="group flex flex-col justify-between border-r border-b border-line p-4 transition-colors hover:bg-[rgba(10,10,10,0.015)]"
+                      >
+                        <div>
+                          <PaperPageGraphic paper={paper} size="card" isEn={isEn} />
+                          <h3 className="mt-3.5 line-clamp-2 font-serif text-[17.5px] leading-[1.28] text-ink transition-colors group-hover:text-accent">
+                            {isEn ? paper.titleEn : paper.titleZh}
+                          </h3>
+                          <p className="mt-2 line-clamp-3 text-[12.5px] leading-[1.55] text-ink-3">
+                            {isEn ? paper.summaryEn : paper.summaryZh}
+                          </p>
+                        </div>
+                        <div className="mt-4 flex items-center justify-between font-mono text-[10.5px] uppercase tracking-[0.08em]">
+                          <span className="text-ink-3 tabular-nums">{paper.issueOrder}</span>
+                          <span className="font-medium text-hot">
+                            {isEn ? paper.topicLabelEn : paper.topicLabelZh}
+                          </span>
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                </>
+              )}
 
               {/* Pagination Strip */}
               <nav
@@ -491,11 +517,17 @@ export default function FrontierResearchPage() {
           <div className="flex h-14 items-end gap-1 border-b border-line pb-2">
             {bars.map((b) => {
               const hPct = Math.max(12, Math.round((b.papers / maxBar) * 100));
+              const active = selectedDate === b.day;
               return (
-                <div
+                <button
                   key={b.day}
-                  title={`${b.day}: ${b.papers} papers`}
-                  className="group relative flex-1 bg-ink/15 transition-colors hover:bg-accent"
+                  type="button"
+                  onClick={() => updateFilter({ date: active ? null : b.day, month: null })}
+                  title={isEn ? `${b.day}: ${b.papers} papers` : `${b.day}：${b.papers} 篇`}
+                  aria-label={`${b.day} (${b.papers})`}
+                  className={`flex-1 cursor-pointer transition-colors ${
+                    active ? "bg-accent" : "bg-ink/15 hover:bg-accent"
+                  }`}
                   style={{ height: `${hPct}%` }}
                 />
               );
