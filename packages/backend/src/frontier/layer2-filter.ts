@@ -16,8 +16,18 @@ const OFF_TOPIC_VERTICAL_PATTERNS: Array<{ label: string; re: RegExp }> = [
   },
 ];
 
+const ALLOWED_ARXIV_CATEGORIES = new Set([
+  "cs.AI", "cs.CL", "cs.LG", "cs.CV", "cs.RO", "cs.MA", "cs.SE", "stat.ML",
+]);
+
+const NARROW_NOISE_PATTERNS: Array<{ label: string; re: RegExp }> = [
+  { label: "off_topic_watermark", re: /\b(watermark(?:ing|s)?|multi-bit\s+watermark|invisible\s+watermark)\b/i },
+  { label: "off_topic_vfx_matting", re: /\b(triangulation\s+matting|talking\s+head|streaming\s+avatar|video\s+reshooting|inverse\s+vfx|quanta\s+video|color-key)\b/i },
+  { label: "off_topic_narrow_speech", re: /\b(uzbek\s+speech|audio\s+deepfake|text\s+simplification\s+evaluation|archaeo-ner)\b/i },
+];
+
 const SURVEY_TITLE_RE = /\b(a\s+survey|comprehensive\s+survey|systematic\s+review|literature\s+review|state\s+of\s+the\s+art\s+survey|survey\s+on|survey\s+of)\b/i;
-const CORE_AI_OVERRIDE_RE = /\b(agent|agents|agentic|rl|reinforcement|reasoning|language\s+model|llm|vla|embodied)\b/i;
+const CORE_AI_OVERRIDE_RE = /\b(llm|large\s+language\s+model|coding\s+agent|browser\s+agent|gui\s+agent|reward\s+hacking|world\s+model)\b/i;
 
 export interface SignalInput {
   sourceTags: string[];
@@ -61,25 +71,29 @@ export function isPureVisionDemoCandidate(title: string, primaryCategory: string
 export function evaluateDeterministicRule(row: {
   title: string;
   abstract: string | null;
+  primaryCategory?: string | null;
   sourceTags: string[];
   arxivId?: string | null;
   hfUpvotes?: number;
   publishedAt?: Date | string | null;
 }): { drop: boolean; reason: string | null } {
-  const title = row.title || "";
-  const hay = `${title}\n${row.abstract ?? ""}`;
-
-  // 14-day freshness window (v2.0 spec)
-  if (row.publishedAt) {
-    const pubMs = new Date(row.publishedAt).getTime();
-    if (Number.isFinite(pubMs) && Date.now() - pubMs > 14 * 86_400_000 && (row.hfUpvotes ?? 0) < 20) {
-      return { drop: true, reason: "stale_over_14d" };
-    }
-  } else if (row.arxivId && /^\d{4}\.\d{4,5}$/.test(row.arxivId) && row.arxivId < "2609.00000" && (row.hfUpvotes ?? 0) < 10) {
-    return { drop: true, reason: "stale_classic_paper" };
+  if (row.primaryCategory && !ALLOWED_ARXIV_CATEGORIES.has(row.primaryCategory)) {
+    return { drop: true, reason: `off_topic_category:${row.primaryCategory}` };
   }
 
-  for (const rule of OFF_TOPIC_VERTICAL_PATTERNS) {
+  // Strict 14-day freshness window (unless HF >= 50 viral delayed hit)
+  if (row.publishedAt) {
+    const pubMs = new Date(row.publishedAt).getTime();
+    if (Number.isFinite(pubMs) && Date.now() - pubMs > 14 * 86_400_000 && (row.hfUpvotes ?? 0) < 50) {
+      return { drop: true, reason: "stale_over_14d" };
+    }
+  } else if (row.arxivId && /^\d{4}\.\d{4,5}$/.test(row.arxivId) && row.arxivId < "2611.00000") {
+    return { drop: true, reason: "stale_arxiv_id" };
+  }
+
+  const title = row.title || "";
+  const hay = `${title}\n${row.abstract ?? ""}`;
+  for (const rule of [...OFF_TOPIC_VERTICAL_PATTERNS, ...NARROW_NOISE_PATTERNS]) {
     if (rule.re.test(hay)) {
       return { drop: true, reason: rule.label };
     }
@@ -102,7 +116,9 @@ export interface Layer2Result {
   topCandidates: Array<{ id: number; arxivId: string | null; title: string; primaryCategory: string | null; signalScore: number; sourceTags: string[] }>;
 }
 
-const MAX_PURE_CV_SEATS = 4;
+const MAX_PURE_CV_SEATS = 3;
+const MAX_RO_SEATS = 3;
+const MAX_CV_PLUS_RO_SEATS = 6;
 
 /**
  * Stage 2 (Layer 2): Deterministic Negative Rules + Co-Occurrence Scoring + Domain-Capped Top 20 Cutoff (0 LLM cost).
@@ -141,12 +157,15 @@ export async function runLayer2Filter(issueDate: string, topLimit = 20): Promise
     signalScore: number;
     sourceTags: string[];
     pureCv: boolean;
+    isCvOrGr: boolean;
+    isRo: boolean;
   }> = [];
 
   for (const r of rows) {
     const verdict = evaluateDeterministicRule({
       title: r.title,
       abstract: r.abstract,
+      primaryCategory: r.primary_category,
       sourceTags: r.source_tags ?? [],
       arxivId: r.arxiv_id,
       hfUpvotes: r.hf_upvotes,
@@ -184,26 +203,39 @@ export async function runLayer2Filter(issueDate: string, topLimit = 20): Promise
         signalScore: score,
         sourceTags: r.source_tags ?? [],
         pureCv: isPureVisionDemoCandidate(r.title, r.primary_category),
+        isCvOrGr: r.primary_category === "cs.CV" || r.primary_category === "cs.GR",
+        isRo: r.primary_category === "cs.RO",
       });
     }
   }
 
   eligible.sort((a, b) => b.signalScore - a.signalScore);
 
-  // Domain Cap: max 4 pure cs.CV / cs.GR seats in Top 20 so Agents/RL/Reasoning/Eval/Memory/Code are never crowded out
+  // Domain Cap: max 3 pure CV seats, max 3 cs.RO seats, and max 6 combined CV/GR/RO seats in Top 20
+  // so >= 14 seats remain for cs.AI / cs.CL / cs.LG / cs.MA / cs.SE / stat.ML.
   const topSelected: typeof eligible = [];
-  let cvSeats = 0;
+  let pureCvSeats = 0;
+  let roSeats = 0;
+  let cvPlusRoSeats = 0;
   let cvCappedCount = 0;
 
   for (const item of eligible) {
     if (topSelected.length >= topLimit) break;
-    if (item.pureCv) {
-      if (cvSeats >= MAX_PURE_CV_SEATS) {
-        cvCappedCount += 1;
-        continue;
-      }
-      cvSeats += 1;
+    if (item.pureCv && pureCvSeats >= MAX_PURE_CV_SEATS) {
+      cvCappedCount += 1;
+      continue;
     }
+    if (item.isRo && roSeats >= MAX_RO_SEATS) {
+      cvCappedCount += 1;
+      continue;
+    }
+    if ((item.isCvOrGr || item.isRo) && cvPlusRoSeats >= MAX_CV_PLUS_RO_SEATS) {
+      cvCappedCount += 1;
+      continue;
+    }
+    if (item.pureCv) pureCvSeats += 1;
+    if (item.isRo) roSeats += 1;
+    if (item.isCvOrGr || item.isRo) cvPlusRoSeats += 1;
     topSelected.push(item);
   }
 

@@ -63,6 +63,8 @@ const CORE_BONUS_TOPICS = new Set([
   "evaluation",
   "memory",
   "code",
+  "training",
+  "efficiency",
 ]);
 
 export function computeTrackBonus(topicId: string, readingListIds: string[]): number {
@@ -100,6 +102,7 @@ export function normalizeReadingListIds(raw: string[]): string[] {
 export function detectFastTrack(c: {
   x_s_tier_hits: number;
   hf_rank: number | null;
+  hf_upvotes?: number;
   alphaxiv_score: number;
   x_mentions: number;
   x_handles: string[];
@@ -111,6 +114,10 @@ export function detectFastTrack(c: {
   }
   if (c.hf_rank !== null && c.hf_rank <= 5 && ((c.alphaxiv_score ?? 0) > 0 || (c.x_mentions ?? 0) > 0)) {
     return { isFastTrack: true, reason: `HF Daily Top ${c.hf_rank} + 跨源共现` };
+  }
+  // HF community top-3 consensus with >= 35 upvotes bypasses even when X radar misses
+  if (c.hf_rank !== null && c.hf_rank <= 3 && (c.hf_upvotes ?? 0) >= 35) {
+    return { isFastTrack: true, reason: `HF Daily #${c.hf_rank} 高票共识 (${c.hf_upvotes}↑)` };
   }
   const hasOfficialX = (c.x_handles ?? []).some((h) => OFFICIAL_LAB_X_HANDLES.has(h.toLowerCase()));
   if (hasOfficialX && c.is_top_lab) {
@@ -160,24 +167,25 @@ async function runSingleChecklistPass(
   const topicsList = FRONTIER_TOPICS.map((t) => `${t.labelEn} (${t.id}): ${t.description}`).join("\n");
   const system = `You are an objective AI research auditor running an atomic 6-item binary fact verification on ONE paper.
 Rules:
-- Answer each boolean strictly from the extracted paper text below. Do NOT guess or inflate.
+- Judge strictly from the extracted text below. Never guess.
 - "value" MUST always be a JSON boolean (true or false). Put "Not found in excerpt" ONLY in "evidence", NEVER in "value".
-- Cite a concise verbatim evidence snippet (or "Not found in excerpt") in "evidence".
-- Classify "topic" into the single MOST SPECIFIC id from below (use "multimodal" for VLA/video/vision, "safety" for alignment/security/guardrails, "efficiency" for distillation/speculative decoding/speedup, "evaluation" for benchmarks, "reinforcement-learning" for RL/GRPO/PPO, "reasoning" for CoT/search/math, "training" for pretraining/data/optimizers; reserve "agents" strictly for core agent planning/tool-use/harness work):
+- "has_ablation": true ONLY if the paper explicitly ablates/removes a proposed component or compares variants (e.g. "w/o RL", "ablation study", "removing X drops score by Y").
+- "is_narrow_vertical_cv_or_domain": true for narrow computer-vision/graphics/domain tasks outside core LLM/Agent/RL/Reasoning/Efficiency research, including: image/video watermarking, video editing/VFX/matting/avatars, 3D reconstruction/novel-view synthesis/stereo disparity, single-language TTS/audio deepfake, pure continual image classification on CLIP, medical/finance/traffic/physics PDEs. Set false ONLY for general foundation models, LLM/VLM training/efficiency/attention, reasoning, memory, safety/alignment, coding/browser/OS/multi-agent systems, or general embodied VLA foundation models.
+- Classify "topic" into the single MOST SPECIFIC id from below (note: image/video watermarking is NOT "safety"; put it in "multimodal" and mark is_narrow_vertical_cv_or_domain=true):
 ${topicsList}
 - Classify "reading_lists" (0-2 items) from: "Harness Engineering", "Self-Improving Agents", "Hacker Papers".
 
-Return valid JSON:
+Return valid JSON matching this schema (replace <bool> with true or false):
 {
-  "topic": "<one topic id above, e.g. multimodal>",
+  "topic": "<one topic id>",
   "reading_lists": [],
   "checks": {
-    "has_strong_baseline": { "value": true, "evidence": "..." },
-    "has_ablation": { "value": false, "evidence": "Not found in excerpt" },
-    "has_quantitative_gain": { "value": true, "evidence": "... (include numbers if true)" },
-    "has_reproducible_artifact": { "value": false, "evidence": "Not found in excerpt" },
-    "is_pure_survey_or_opinion": { "value": false, "evidence": "Not found in excerpt" },
-    "is_narrow_vertical_cv_or_domain": { "value": false, "evidence": "Not found in excerpt" }
+    "has_strong_baseline": { "value": <bool>, "evidence": "..." },
+    "has_ablation": { "value": <bool>, "evidence": "..." },
+    "has_quantitative_gain": { "value": <bool>, "evidence": "..." },
+    "has_reproducible_artifact": { "value": <bool>, "evidence": "..." },
+    "is_pure_survey_or_opinion": { "value": <bool>, "evidence": "..." },
+    "is_narrow_vertical_cv_or_domain": { "value": <bool>, "evidence": "..." }
   }
 }`;
 
@@ -196,7 +204,7 @@ ${sections.intro.slice(0, 2200)}
 ${sections.method.slice(0, 2000)}
 
 [Experiments & Results]
-${sections.experiments.slice(0, 2600)}
+${sections.experiments.slice(0, 5200)}
 
 [Limitations / Conclusion]
 ${sections.limitations.slice(0, 1000)}`;

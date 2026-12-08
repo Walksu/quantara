@@ -42,8 +42,11 @@ function cleanText(raw: string): string {
 
 function isUsefulAffiliation(raw: string | null | undefined, authors: string | null | undefined): string | null {
   const cleaned = cleanText(raw ?? "")
-    .replace(/^(?:affiliations?|corresponding author)\s*:\s*/i, "")
+    .replace(/https?:\/\/\S+/gi, "")
+    .replace(/\[\s*\]|\(\s*\)/g, "")
+    .replace(/^(?:affiliations?|address|corresponding author)\s*:\s*/i, "")
     .replace(/^(?:[†*‡§¶\d,\s]+)+/, "")
+    .replace(/[;,\s]+$/, "")
     .trim();
   if (!cleaned || cleaned.length < 4 || cleaned.length > 360) return null;
   if (/^[\[\]().,;:\s†*‡§¶0-9-]+$/.test(cleaned)) return null;
@@ -91,6 +94,9 @@ function parseArxivHtmlSections(html: string, authors: string | null): {
   linksHay: string;
 } {
   const $ = cheerio.load(html);
+  // Strip MathML annotations & scripts so numbers in formulas are never duplicated (e.g. 1717 / double text)
+  $("annotation, annotation-xml, script, style").remove();
+
   const absRaw = $(".ltx_abstract p").map((_, el) => $(el).text()).get().join(" ");
   const abstract = cleanText(absRaw).slice(0, 2600) || null;
 
@@ -143,6 +149,24 @@ function parseArxivHtmlSections(html: string, authors: string | null): {
     introArr.push(fallback.join("\n"));
   }
 
+  // Explicitly harvest Ablation / Sensitivity / Component Analysis subsections so truncation never drops them
+  const ablationArr: string[] = [];
+  $("section.ltx_section, section.ltx_subsection").each((_, sub) => {
+    const h = cleanText($(sub).find("h2.ltx_title, h3.ltx_title").first().text());
+    if (/ablation|analysis|sensitivity|component/i.test(h)) {
+      const ps = $(sub)
+        .find("p.ltx_p")
+        .map((__, p) => cleanText($(p).text()))
+        .get()
+        .filter((t) => t.length > 25);
+      if (ps.length > 0) ablationArr.push(`### ${h}\n${ps.slice(0, 4).join("\n")}`);
+    }
+  });
+
+  const mainExp = expArr.join("\n\n").slice(0, 3800);
+  const ablBlock = ablationArr.join("\n\n").slice(0, 1800);
+  const experiments = ablBlock ? `${mainExp}\n\n${ablBlock}` : mainExp;
+
   const headerLinks = $("a[href]")
     .slice(0, 40)
     .map((_, a) => $(a).attr("href") || "")
@@ -155,7 +179,7 @@ function parseArxivHtmlSections(html: string, authors: string | null): {
     sections: {
       intro: introArr.join("\n\n").slice(0, 3200),
       method: methodArr.join("\n\n").slice(0, 3200),
-      experiments: expArr.join("\n\n").slice(0, 4200),
+      experiments,
       limitations: limArr.join("\n\n").slice(0, 1800),
     },
     linksHay: `${headerLinks}\n${abstract ?? ""}\n${introArr.join(" ").slice(0, 2000)}`,

@@ -49,14 +49,22 @@ export async function verifyCandidateFactuality(candidateId: number): Promise<Fa
     limitations: "",
   };
 
-  const system = `You are a strict AI Fact-Checker auditing a Chinese/English research briefing against source paper text.
-Check ONLY for factual errors or hallucinations:
-1. Does the briefing misattribute the institution/affiliation (must match Verified Affiliations or stay neutral)?
-2. Is every percentage, speedup multiplier, parameter count, or named baseline score actually supported by the paper text?
-3. Are baseline comparisons accurately attributed?
+  const system = `You are a pragmatic AI Research Fact-Checker auditing a Chinese/English briefing against the paper excerpts and Verified Affiliations.
 
-If everything is factually consistent, return {"status": "passed", "issues": []}.
-If there is a clear numerical mismatch, misattributed institution, or hallucinated claim, return {"status": "flagged", "issues": [{"claim": "...", "problem": "...", "quote_from_paper": "..."}]}.`;
+FLAG ("status": "flagged") ONLY for concrete factual errors:
+1. Fabricated or wrong numbers (e.g. wrong %, wrong speedup multiplier, wrong parameter count, or claiming a metric gain that does not exist in the paper).
+2. Wrong baseline attribution (crediting a score to the wrong model or dataset).
+3. Fabricating a specific university/company/lab name that contradicts Verified Affiliations and is absent from the paper.
+
+DO NOT FLAG (must return "passed") for:
+- Normal Chinese-English translation or phrasing nuances (e.g. "streamlined" -> "简化", "introduced" -> "推出", "competitive with" -> "接近/相当", "addresses" -> "解决").
+- Verified Affiliations being "Unknown" when the briefing stays neutral (uses "研究团队" / "本文" / model name without inventing an institution).
+- Omitting minor qualifiers (like "using rule-based verifiers") in a short summary as long as no false claim is made.
+
+Return strictly valid JSON:
+{"status": "passed", "issues": []}
+or
+{"status": "flagged", "issues": [{"claim": "...", "problem": "用简洁中文说明具体错误", "quote_from_paper": "..."}]}`;
 
   const draft = c.draft_payload;
   const user = `Paper: arXiv:${c.arxiv_id ?? c.id} — ${c.title}
@@ -73,7 +81,7 @@ ${draft.keyPoints.map((k) => `- ${k.index} ${k.leadZh} ${k.bodyZh}`).join("\n")}
 Abstract: ${(c.abstract ?? "").slice(0, 1500)}
 Intro: ${sections.intro.slice(0, 2000)}
 Method: ${sections.method.slice(0, 1800)}
-Experiments: ${sections.experiments.slice(0, 2800)}
+Experiments: ${sections.experiments.slice(0, 5200)}
 Limitations: ${sections.limitations.slice(0, 1000)}`;
 
   const res = await chatJson({

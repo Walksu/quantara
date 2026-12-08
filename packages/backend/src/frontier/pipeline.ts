@@ -149,9 +149,10 @@ export async function getAdminFrontierOverview(opts: { issueDate?: string; stage
              c.draft_payload, c.fact_check_status, c.fact_check_notes, c.review_status
       FROM frontier_candidates c
       WHERE c.issue_date = ${activeDate}::date
-        AND (c.tier_bucket = 'reserve' OR c.layer2_status IN ('dropped_rule', 'scored'))
-      ORDER BY (c.tier_bucket = 'reserve') DESC, c.final_score DESC, c.signal_score DESC
-      LIMIT 80
+        AND c.tier_bucket = 'reserve'
+        AND c.layer2_status = 'top_cut'
+      ORDER BY c.final_score DESC, c.signal_score DESC
+      LIMIT 40
     `;
   } else if (stage === "approved") {
     candidates = await sql`

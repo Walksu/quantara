@@ -419,6 +419,7 @@ async function recallXScholarRadar(issueDate: string): Promise<{ signals: Recall
         });
         shardsQueried += 1;
         tweetsScanned += res.tweets.length;
+        let shardHits = 0;
 
         for (const t of res.tweets as SdTweet[]) {
           const handle = (t.user?.screen_name ?? "").toLowerCase();
@@ -431,6 +432,7 @@ async function recallXScholarRadar(issueDate: string): Promise<{ signals: Recall
           const arxivIds = await resolveIdsWithGithubFallback(fullHay, gh);
           if (arxivIds.length === 0) continue;
           for (const arxivId of arxivIds) {
+            shardHits += 1;
             recordMention(
               arxivId,
               handle,
@@ -443,8 +445,13 @@ async function recallXScholarRadar(issueDate: string): Promise<{ signals: Recall
             );
           }
         }
+        console.info(
+          `[frontier-x-radar] shard=${group.id} tweets=${res.tweets.length} x_scholar_hits=${shardHits}`,
+        );
       } catch (err) {
-        liveStatus = String(err).slice(0, 120);
+        const msg = String(err).slice(0, 160);
+        console.warn(`[frontier-x-radar] shard=${group.id} failed: ${msg}`);
+        liveStatus = msg;
         break;
       }
     }

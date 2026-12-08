@@ -7,6 +7,7 @@ import {
 } from "../packages/backend/src/frontier/layer2-filter.ts";
 import {
   computeRubricScore,
+  computeTrackBonus,
   detectFastTrack,
 } from "../packages/backend/src/frontier/judge.ts";
 import { validatePaperSummary } from "../packages/backend/src/frontier/write-guard.ts";
@@ -55,29 +56,75 @@ test("isAffiliationAuthorDuplicate catches author names leaked into affiliation 
   );
 });
 
-test("isPureVisionDemoCandidate separates pure CV demos from Agent/RL/VLA works", () => {
+test("isPureVisionDemoCandidate separates pure CV demos from core LLM/World-Model works", () => {
   assert.equal(isPureVisionDemoCandidate("4D Gaussian Splatting for Dynamic Video", "cs.CV"), true);
-  assert.equal(isPureVisionDemoCandidate("Agentic Reinforcement Learning for Visual Reasoning", "cs.CV"), false);
+  assert.equal(isPureVisionDemoCandidate("VideoPkg: Agentic Video Analysis Pipeline", "cs.CV"), true);
+  assert.equal(isPureVisionDemoCandidate("Browser Agent with World Model Control", "cs.CV"), false);
   assert.equal(isPureVisionDemoCandidate("TMin: Post-Training Terminal Agents", "cs.AI"), false);
 });
 
-test("evaluateDeterministicRule enforces 14-day freshness, off-topic verticals, and survey guard", () => {
+test("evaluateDeterministicRule enforces AI categories, narrow noise rules, 14-day freshness, and survey guard", () => {
+  assert.equal(
+    evaluateDeterministicRule({
+      title: "Option Pricing via Stochastic Calculus",
+      abstract: "Quantitative finance pricing.",
+      primaryCategory: "q-fin.PR",
+      sourceTags: ["quantara_sources"],
+    }).reason,
+    "off_topic_category:q-fin.PR",
+  );
+
+  assert.equal(
+    evaluateDeterministicRule({
+      title: "Invisible Watermarking for Generated Video",
+      abstract: "Multi-bit watermark embedding.",
+      primaryCategory: "cs.CV",
+      sourceTags: ["hf_daily"],
+    }).reason,
+    "off_topic_watermark",
+  );
+
+  assert.equal(
+    evaluateDeterministicRule({
+      title: "Older Paper Without Date",
+      abstract: "Details.",
+      primaryCategory: "cs.CL",
+      arxivId: "2505.01234",
+      sourceTags: ["pwc"],
+    }).reason,
+    "stale_arxiv_id",
+  );
+
   const twentyDaysAgo = new Date(Date.now() - 20 * 86_400_000);
   assert.equal(
     evaluateDeterministicRule({
       title: "Older Paper",
       abstract: "Details.",
+      primaryCategory: "cs.AI",
       sourceTags: ["pwc"],
       publishedAt: twentyDaysAgo,
-      hfUpvotes: 2,
+      hfUpvotes: 40,
     }).reason,
     "stale_over_14d",
   );
 
   assert.equal(
     evaluateDeterministicRule({
+      title: "Viral Delayed Hit",
+      abstract: "Details.",
+      primaryCategory: "cs.AI",
+      sourceTags: ["hf_daily"],
+      publishedAt: twentyDaysAgo,
+      hfUpvotes: 65,
+    }).drop,
+    false,
+  );
+
+  assert.equal(
+    evaluateDeterministicRule({
       title: "A Comprehensive Survey on Reasoning Agents",
       abstract: "Across agents and RL.",
+      primaryCategory: "cs.AI",
       sourceTags: ["hf_daily", "x_scholar", "alphaxiv"],
     }).drop,
     false,
@@ -154,6 +201,23 @@ test("computeRubricScore and detectFastTrack behave deterministically", () => {
     }).isFastTrack,
     true,
   );
+
+  assert.equal(
+    detectFastTrack({
+      x_s_tier_hits: 0,
+      hf_rank: 2,
+      hf_upvotes: 46,
+      alphaxiv_score: 0,
+      x_mentions: 0,
+      x_handles: [],
+      is_top_lab: false,
+      source_tags: ["hf_daily"],
+    }).isFastTrack,
+    true,
+  );
+
+  assert.equal(computeTrackBonus("efficiency", []), 10);
+  assert.equal(computeTrackBonus("training", []), 10);
 });
 
 test("validatePaperSummary blocks fluff/machine translation and enforces 2+ quantitative points", () => {
