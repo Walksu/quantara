@@ -232,16 +232,20 @@ export default function FrontierResearchPage() {
               {readingLists.map((list) => {
                 const active = selectedList === list.id;
                 return (
-                  <button
+                  <Link
                     key={list.id}
-                    type="button"
-                    onClick={() => updateFilter({ list: active ? null : list.id })}
-                    className={`block w-full cursor-pointer py-3 text-left font-serif text-[16px] leading-[1.35] transition-colors ${
+                    to={l(`/frontier/collections/${list.id}`)}
+                    className={`group flex w-full items-baseline justify-between gap-2 py-3 text-left font-serif text-[16px] leading-[1.35] transition-colors ${
                       active ? "font-semibold text-accent" : "text-ink hover:text-accent"
                     }`}
                   >
-                    {isEn ? list.labelEn : list.labelZh}
-                  </button>
+                    <span>{isEn ? list.labelEn : list.labelZh}</span>
+                    {typeof list.count === "number" && (
+                      <span className="shrink-0 font-mono text-[11.5px] tabular-nums text-ink-3">
+                        {list.count}
+                      </span>
+                    )}
+                  </Link>
                 );
               })}
             </div>

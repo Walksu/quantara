@@ -83,7 +83,18 @@ function mapRow(r: Record<string, any>): FrontierPaperDto {
 export interface FrontierFeedResult {
   stats: FrontierStats;
   topics: Array<{ index: string; id: string; labelEn: string; labelZh: string; count: number }>;
-  readingLists: Array<{ id: string; labelEn: string; labelZh: string }>;
+  readingLists: Array<{
+    id: string;
+    labelEn: string;
+    labelZh: string;
+    shortLabelEn: string;
+    shortLabelZh: string;
+    eyebrowEn: string;
+    eyebrowZh: string;
+    descriptionEn: string;
+    descriptionZh: string;
+    count: number;
+  }>;
   papers: FrontierPaperDto[];
   total: number;
   page: number;
@@ -113,13 +124,19 @@ export async function loadFrontierFeed(opts: {
   const dateFilter = opts.date?.trim() && /^\d{4}-\d{2}-\d{2}$/.test(opts.date.trim()) ? opts.date.trim() : null;
   const qFilter = opts.q?.trim() ? `%${opts.q.trim()}%` : null;
 
-  const [stats, topicCountRows, rows, countRow] = await Promise.all([
+  const [stats, topicCountRows, readingListCountRows, rows, countRow] = await Promise.all([
     loadFrontierStats(),
     sql<{ topic_id: string; cnt: number }[]>`
       SELECT topic_id, count(*)::int AS cnt
       FROM frontier_papers
       WHERE status = 'published'
       GROUP BY topic_id
+    `,
+    sql<{ list_id: string; cnt: number }[]>`
+      SELECT list_id, count(*)::int AS cnt
+      FROM frontier_papers, unnest(reading_list_ids) AS list_id
+      WHERE status = 'published'
+      GROUP BY list_id
     `,
     sql<Record<string, any>[]>`
       SELECT p.slug, to_char(p.issue_date, 'YYYY-MM-DD') AS issue_date, i.issue_number,
@@ -174,6 +191,7 @@ export async function loadFrontierFeed(opts: {
   ]);
 
   const countMap = new Map(topicCountRows.map((r) => [r.topic_id, r.cnt]));
+  const listCountMap = new Map(readingListCountRows.map((r) => [r.list_id, r.cnt]));
   const papers = rows.map(mapRow);
   const activeIssueNumber = papers[0]?.issueNumber ?? (stats.totalIssues || null);
   const activeIssueDate = papers[0]?.issueDate ?? stats.latestDate;
@@ -187,7 +205,10 @@ export async function loadFrontierFeed(opts: {
       labelZh: t.labelZh,
       count: countMap.get(t.id) ?? 0,
     })),
-    readingLists: FRONTIER_READING_LISTS,
+    readingLists: FRONTIER_READING_LISTS.map((r) => ({
+      ...r,
+      count: listCountMap.get(r.id) ?? 0,
+    })),
     papers,
     total: countRow[0]?.total ?? 0,
     page,

@@ -2,6 +2,13 @@ export interface ReadingListItem {
   id: string;
   labelEn: string;
   labelZh: string;
+  shortLabelEn?: string;
+  shortLabelZh?: string;
+  eyebrowEn?: string;
+  eyebrowZh?: string;
+  descriptionEn?: string;
+  descriptionZh?: string;
+  count?: number;
 }
 
 export interface TopicItem {
@@ -79,9 +86,48 @@ export interface FrontierFeedData {
 }
 
 export const DEFAULT_READING_LISTS: ReadingListItem[] = [
-  { id: "harness-engineering", labelEn: "Harness Engineering Paper Collection", labelZh: "Harness 工程与智能体架构合集" },
-  { id: "self-improving-agents", labelEn: "Self-Improving Agents", labelZh: "自我进化智能体" },
-  { id: "hacker-papers", labelEn: "Hacker Papers", labelZh: "极客硬核论文" },
+  {
+    id: "harness-engineering",
+    labelEn: "Harness Engineering Paper Collection",
+    labelZh: "Harness 工程与智能体架构合集",
+    shortLabelEn: "Harness Engineering",
+    shortLabelZh: "Harness 工程与智能体架构合集",
+    eyebrowEn: "AGENT ARCHITECTURE & SYSTEMS",
+    eyebrowZh: "智能体系统与执行脚手架",
+    descriptionEn:
+      "Research on the systems around model weights: agent loops, context engineering, tool use, memory, orchestration, verification, sandboxes, and harness optimization.",
+    descriptionZh:
+      "聚焦模型权重之外的工程系统：Agent 执行闭环、上下文编排、工具调用协议、持久化记忆、执行验证沙盒与智能体架构演化。",
+    count: 0,
+  },
+  {
+    id: "self-improving-agents",
+    labelEn: "Self-Improving Agents",
+    labelZh: "自我进化智能体",
+    shortLabelEn: "Self-Improving Agents",
+    shortLabelZh: "自我进化智能体",
+    eyebrowEn: "CLOSED-LOOP ADAPTATION",
+    eyebrowZh: "经验沉淀与自主演化",
+    descriptionEn:
+      "Research on autonomous agents that learn and adapt from execution feedback: self-evolving workflows, skill synthesis, test-time adaptation, and automated verification.",
+    descriptionZh:
+      "探索能够从执行经验中持续进化的智能体：自我修正工作流、技能与工具自主沉淀、测试时自适应与闭环反馈优化。",
+    count: 0,
+  },
+  {
+    id: "hacker-papers",
+    labelEn: "Hacker Papers",
+    labelZh: "极客硬核论文",
+    shortLabelEn: "Hacker Papers",
+    shortLabelZh: "极客硬核论文",
+    eyebrowEn: "SYSTEMS & KERNEL BREAKTHROUGHS",
+    eyebrowZh: "底层系统与开源工程硬核突破",
+    descriptionEn:
+      "High-signal technical papers with sharp engineering depth: attention mechanics, kernels, runtime systems, novel architectures, and reproducible open artifacts.",
+    descriptionZh:
+      "兼具工程硬核度与底层突破的精选论文：算子与内核优化、新型注意力与 MoE 架构、推理编译系统以及高复现开源实践。",
+    count: 0,
+  },
 ];
 
 export const DEFAULT_TOPICS: TopicItem[] = [

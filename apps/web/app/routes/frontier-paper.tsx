@@ -5,7 +5,7 @@ import { apiGet } from "../lib/api.server";
 import { localeFromPathname } from "../lib/i18n";
 import { useLocale, useLocalize } from "../i18n/use-locale";
 import { pageMeta } from "../lib/seo";
-import type { FrontierPaper } from "../features/frontier/types";
+import { DEFAULT_READING_LISTS, type FrontierPaper } from "../features/frontier/types";
 import { PaperPageGraphic } from "../components/frontier/PaperPageGraphic";
 
 interface PaperDetailResponse {
@@ -28,9 +28,18 @@ export async function loader({ params, request }: { params: { slug?: string }; r
   }
 }
 
-export function meta({ data, location }: { data?: { data: PaperDetailResponse }; location?: { pathname: string } }) {
+export function meta({
+  loaderData,
+  data,
+  location,
+}: {
+  loaderData?: { data: PaperDetailResponse };
+  data?: { data: PaperDetailResponse };
+  location?: { pathname: string };
+}) {
   const isEn = location?.pathname ? localeFromPathname(location.pathname) === "en" : false;
-  const paper = data?.data?.paper;
+  const resolved = loaderData ?? data;
+  const paper = resolved?.data?.paper;
   if (!paper) {
     return pageMeta({
       title: isEn ? "Paper Not Found" : "未找到该论文",
@@ -445,6 +454,26 @@ export default function FrontierPaperDetailPage() {
                 <span className="text-ink-3">{isEn ? "arXiv ID" : "论文编号"}</span>
                 <span className="font-mono text-[12px] text-ink">{paper.arxivId}</span>
               </div>
+              {paper.readingListIds && paper.readingListIds.length > 0 && (
+                <div className="flex items-start justify-between gap-3 py-3">
+                  <span className="shrink-0 text-ink-3">{isEn ? "Collections" : "所属专题"}</span>
+                  <div className="flex flex-wrap justify-end gap-1.5">
+                    {paper.readingListIds.map((listId) => {
+                      const meta = DEFAULT_READING_LISTS.find((r) => r.id === listId);
+                      if (!meta) return null;
+                      return (
+                        <Link
+                          key={listId}
+                          to={l(`/frontier/collections/${listId}`)}
+                          className="border border-line bg-surface px-2 py-0.5 font-serif text-[12px] text-ink transition-colors hover:border-accent hover:text-accent"
+                        >
+                          {isEn ? meta.shortLabelEn ?? meta.labelEn : meta.shortLabelZh ?? meta.labelZh}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 
