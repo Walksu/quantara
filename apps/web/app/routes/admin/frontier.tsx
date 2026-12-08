@@ -708,6 +708,32 @@ export default function AdminFrontierPage() {
                       </div>
                     </div>
 
+                    {isRejected && (
+                      <div className="rounded-control border border-hot/30 bg-hot/5 p-2.5 space-y-1.5">
+                        <div className="text-[11px] font-medium text-hot">驳回原因</div>
+                        {c.review_tags && c.review_tags.length > 0 && (
+                          <div className="flex flex-wrap gap-1">
+                            {c.review_tags.map((tag) => (
+                              <span
+                                key={tag}
+                                className="rounded-full border border-hot/40 bg-hot/10 px-2 py-0.5 text-[10.5px] font-medium text-hot"
+                              >
+                                {tag}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                        {c.review_note && (
+                          <p className="text-[11.5px] leading-snug text-ink-2 break-words">
+                            {c.review_note}
+                          </p>
+                        )}
+                        {(!c.review_tags || c.review_tags.length === 0) && !c.review_note && (
+                          <p className="text-[11px] text-ink-4">未填写具体驳回备注</p>
+                        )}
+                      </div>
+                    )}
+
                     <div className="space-y-2">
                       {c.tier_bucket === "reserve" && !c.draft_payload && !isPublished && !isRejected && (
                         <button
