@@ -4,8 +4,10 @@ import {
   computeSignalScore,
   evaluateDeterministicRule,
   isPureVisionDemoCandidate,
+  selectStage2TopCut,
 } from "../packages/backend/src/frontier/layer2-filter.ts";
 import {
+  assignFinalTiers,
   computeRubricScore,
   computeTrackBonus,
   detectFastTrack,
@@ -542,5 +544,101 @@ test("normalizeReadingListIds resolves LLM labels, slug IDs, and harness/self-im
       abstract: "Online self-evolving policy synthesis.",
     }),
     ["self-improving-agents"],
+  );
+});
+
+test("assignFinalTiers blocks narrow vertical papers (<75), protects high-signal hits, and backfills high-score overflow", () => {
+  const mkChecks = (opts?: { survey?: boolean; narrow?: boolean }) => ({
+    has_strong_baseline: { value: true, evidence: "ok" },
+    has_ablation: { value: true, evidence: "ok" },
+    has_quantitative_gain: { value: true, evidence: "ok" },
+    has_reproducible_artifact: { value: true, evidence: "ok" },
+    is_pure_survey_or_opinion: { value: Boolean(opts?.survey), evidence: "ok" },
+    is_narrow_vertical_cv_or_domain: { value: Boolean(opts?.narrow), evidence: "ok" },
+  });
+
+  const items = [
+    // 5 normal efficiency papers filling Pass 1 quota (ranks 1..5)
+    ...[82, 79, 76, 73, 70].map((s, i) => ({
+      id: 100 + i,
+      topicId: "efficiency",
+      finalScore: s,
+      signalScore: 55,
+      hfUpvotes: 4,
+      fastTrack: false,
+      checks: mkChecks(),
+    })),
+    // Ranks 6 & 7 in efficiency with >= 58 should promote via overflow pool
+    { id: 106, topicId: "efficiency", finalScore: 65.5, signalScore: 48, hfUpvotes: 2, fastTrack: false, checks: mkChecks() },
+    { id: 107, topicId: "efficiency", finalScore: 60.2, signalScore: 45, hfUpvotes: 1, fastTrack: false, checks: mkChecks() },
+    // Rank 8 below 58 stays in reserve
+    { id: 108, topicId: "efficiency", finalScore: 54.0, signalScore: 40, hfUpvotes: 1, fastTrack: false, checks: mkChecks() },
+    // Narrow vertical CV at 64.0 should be blocked from A-tier
+    { id: 201, topicId: "multimodal", finalScore: 64.0, signalScore: 50, hfUpvotes: 3, fastTrack: false, checks: mkChecks({ narrow: true }) },
+    // Narrow vertical CV at >= 75 allowed
+    { id: 202, topicId: "multimodal", finalScore: 76.0, signalScore: 60, hfUpvotes: 5, fastTrack: false, checks: mkChecks({ narrow: true }) },
+    // Pure survey always blocked from A-tier even at 78
+    { id: 203, topicId: "agents", finalScore: 78.0, signalScore: 60, hfUpvotes: 10, fastTrack: false, checks: mkChecks({ survey: true }) },
+    // High-signal protection (DejaVuBench pattern: hfUpvotes >= 15, missing experiments => finalScore 52) bypasses quota cap
+    ...[71, 69, 68, 67, 66].map((s, i) => ({
+      id: 300 + i,
+      topicId: "evaluation",
+      finalScore: s,
+      signalScore: 50,
+      hfUpvotes: 3,
+      fastTrack: false,
+      checks: mkChecks(),
+    })),
+    { id: 309, topicId: "evaluation", finalScore: 52.0, signalScore: 68, hfUpvotes: 21, fastTrack: false, checks: mkChecks() },
+  ];
+
+  const out = assignFinalTiers(items);
+  assert.equal(out.get(106)?.tierBucket, "shortlist");
+  assert.equal(out.get(106)?.promotedVia, "overflow_pool");
+  assert.equal(out.get(107)?.tierBucket, "shortlist");
+  assert.equal(out.get(108)?.tierBucket, "reserve");
+  assert.equal(out.get(201)?.tierBucket, "reserve");
+  assert.equal(out.get(202)?.tierBucket, "shortlist");
+  assert.equal(out.get(203)?.tierBucket, "reserve");
+  assert.equal(out.get(309)?.tierBucket, "shortlist");
+  assert.equal(out.get(309)?.promotedVia, "high_signal_protection");
+});
+
+test("selectStage2TopCut backfills empty slots up to overflow cap while preserving pureCv limit", () => {
+  const mk = (id: number, prelimTopic: string, signalScore: number, pureCv = false) => ({
+    id,
+    prelimTopic,
+    signalScore,
+    pureCv,
+    isRo: false,
+  });
+  const eligible = [
+    // 10 high-signal efficiency items (8 in Pass 1 + 2 overflow in Pass 2)
+    ...Array.from({ length: 10 }, (_, i) => mk(i + 1, "efficiency", 70 - i)),
+    // 1 low-signal item below 25 threshold should NOT enter Pass 2 backfill
+    mk(99, "efficiency", 20),
+    // 6 pureCv multimodal items (only 4 should pass total across Pass 1 + Pass 2)
+    ...Array.from({ length: 6 }, (_, i) => mk(200 + i, "multimodal", 65 - i, true)),
+  ];
+
+  const { topSelected, cvCappedCount } = selectStage2TopCut(eligible, 20);
+  const selectedIds = new Set(topSelected.map((x) => x.id));
+  for (let id = 1; id <= 10; id++) {
+    assert.ok(selectedIds.has(id), `efficiency overflow candidate #${id} should enter Stage 2`);
+  }
+  assert.equal(selectedIds.has(99), false);
+  const mmPureCvSelected = topSelected.filter((x) => x.prelimTopic === "multimodal" && x.pureCv);
+  assert.equal(mmPureCvSelected.length, 4);
+  assert.ok(cvCappedCount >= 2);
+});
+
+test("preliminary routing redirects distillation/LoRA to training and memory benchmarks to memory", () => {
+  assert.equal(
+    inferPreliminaryTopic({ title: "Efficient Knowledge Distillation and LoRA Upcycling for Post-Training", primaryCategory: "cs.LG" }),
+    "training",
+  );
+  assert.equal(
+    inferPreliminaryTopic({ title: "DejaVuBench: Evaluating Long-Horizon Experience Memory in Agents", primaryCategory: "cs.CL" }),
+    "memory",
   );
 });

@@ -210,15 +210,15 @@ Rules:
 - "has_ablation": true ONLY if the paper explicitly ablates/removes a proposed component or compares variants (e.g. "w/o RL", "ablation study", "removing X drops score by Y").
 - "is_narrow_vertical_cv_or_domain": true for narrow computer-vision/graphics/domain tasks outside core LLM/Agent/RL/Reasoning/Efficiency research, including: image/video watermarking, video editing/VFX/matting/avatars, 3D reconstruction/novel-view synthesis/stereo disparity, single-language TTS/audio deepfake, pure continual image classification on CLIP, medical/finance/traffic/physics PDEs. Set false ONLY for general foundation models, LLM/VLM training/efficiency/attention, reasoning, memory, safety/alignment, coding/browser/OS/multi-agent systems, or general embodied VLA foundation models.
 - Classify "topic" into the single MOST SPECIFIC id from below using strict mutually-exclusive routing (DO NOT dump specialized papers into "agents" or over-assign "evaluation"):
-  * Memory mechanism, KV-cache compression, episodic/long-term agent memory, stateful context -> ALWAYS "memory" (even for agent memory)
+  * Memory mechanism, KV-cache compression, episodic/long-term agent memory, stateful context -> ALWAYS "memory" (if a paper/benchmark primarily focuses on Agent Memory or Long-Horizon Experience—even if the title contains "Bench"—route to "memory" rather than "evaluation")
   * Safety, alignment, poisoning, jailbreak, red-teaming, privacy, interpretability, subliminal traits, unlearning, guardrails -> ALWAYS "safety" (even for agentic safety/poisoning)
   * Code generation, SWE-agent, repo repair, PR/code review, vulnerability/bug detection, formal code verification -> ALWAYS "code"
   * RL policy optimization / reward training (GRPO, PPO, RLVR, DPO, offline/control RL) -> ALWAYS "reinforcement-learning"
   * Test-time compute, CoT, tree search / MCTS, math/theorem reasoning -> ALWAYS "reasoning"
-  * Inference acceleration, sparse attention, quantization, speculative decoding, MoE routing, kernels -> ALWAYS "efficiency"
+  * Inference acceleration, sparse attention, quantization, speculative decoding, MoE routing, kernels -> ALWAYS "efficiency" (knowledge distillation, LoRA/Adapter tuning, and model upcycling belong to "training", NOT "efficiency")
   * Robotics/manipulation/VLA, world models, native video/audio/speech/vision/3D multimodal (including narrow CV/VFX marked is_narrow_vertical_cv_or_domain=true) -> ALWAYS "multimodal"
-  * Pretraining/post-training recipes, scaling laws, optimizers, synthetic training corpora -> ALWAYS "training"
-  * ONLY when the paper's PRIMARY contribution is introducing a NEW benchmark, dataset, leaderboard, or evaluation protocol -> "evaluation". If a paper proposes a new model/method and merely evaluates it on benchmarks, route by its method/domain (vision/3D/speech -> "multimodal", alignment/unlearning/subliminal traits -> "safety", etc.).
+  * Pretraining/post-training recipes, knowledge distillation, LoRA/Adapter tuning, upcycling, meta-learning, post-training error analysis, scaling laws, optimizers, synthetic training corpora -> ALWAYS "training" (do NOT route these into "efficiency" or "evaluation")
+  * ONLY when the paper's PRIMARY contribution is introducing a NEW general benchmark, dataset, leaderboard, or evaluation protocol -> "evaluation". If a paper proposes a new model/method and merely evaluates it on benchmarks (or specifically benchmarks Agent Memory / Long-Horizon Experience), route by its method/domain ("memory", "multimodal", "safety", "training", etc.).
   * ONLY general task planning, tool-use orchestration, OS/browser interaction, or multi-agent collaboration frameworks not covered above -> "agents"
 ${topicsList}
 - Classify "reading_lists" (0-2 slug IDs from below; only assign when strongly aligned, return [] if none fit):
@@ -327,6 +327,111 @@ function refreshCandidateLabAndSignal(c: TopCutCandidate): void {
  * Runs Stage 3 (Asset Enrichment: PDF Page 1 WebP + 4-Section Slicing + Strict Affiliations)
  * and Stage 4 (Fast-Track Bypass + 6-Boolean Checklist + Boundary Dual-Model Cross-Check + S/A/B Tiers).
  */
+export interface TierAssignmentInput {
+  id: number;
+  topicId: string;
+  finalScore: number;
+  signalScore: number;
+  hfUpvotes?: number;
+  fastTrack: boolean;
+  checks: RubricJudgeOutput["checks"];
+}
+
+export interface TierAssignmentDecision {
+  tierBucket: "fast_track" | "shortlist" | "reserve";
+  layer3Status: "shortlisted" | "redline_pass";
+  promotedVia?: "fast_track" | "guaranteed_quota" | "high_signal_protection" | "overflow_pool" | "reserve";
+}
+
+export function assignFinalTiers<T extends TierAssignmentInput>(
+  items: T[],
+  opts: {
+    shortlistTotalCap?: number;
+    overflowMinScore?: number;
+    overflowPerTopicCap?: number;
+  } = {},
+): Map<number, TierAssignmentDecision> {
+  const shortlistTotalCap = opts.shortlistTotalCap ?? 40;
+  const overflowMinScore = opts.overflowMinScore ?? 58;
+  const overflowPerTopicCap = opts.overflowPerTopicCap ?? 10;
+
+  const sorted = [...items].sort((a, b) => b.finalScore - a.finalScore);
+  const topicCounts = new Map<string, number>();
+  const decisions = new Map<number, TierAssignmentDecision>();
+  let shortlistCount = 0;
+
+  const isEligibleForShortlist = (item: T) => {
+    const isSurvey = Boolean(item.checks.is_pure_survey_or_opinion?.value);
+    const isNarrow = Boolean(item.checks.is_narrow_vertical_cv_or_domain?.value);
+    const isHighSignalProtected =
+      ((item.hfUpvotes ?? 0) >= 15 || item.signalScore >= 65) && !isSurvey && !isNarrow;
+    const isStrongEnough =
+      isHighSignalProtected ||
+      (item.finalScore >= 45 && !isSurvey && (!isNarrow || item.finalScore >= 75));
+    return { isSurvey, isNarrow, isHighSignalProtected, isStrongEnough };
+  };
+
+  // Pass 1: Fast-Track S-tier + Guaranteed per-topic shortlistMax floor + High-Signal protection
+  for (const item of sorted) {
+    if (item.fastTrack) {
+      decisions.set(item.id, {
+        tierBucket: "fast_track",
+        layer3Status: "shortlisted",
+        promotedVia: "fast_track",
+      });
+      continue;
+    }
+
+    const topicQuota = TOPIC_QUOTAS[item.topicId]?.shortlistMax ?? 5;
+    const curTopicCnt = topicCounts.get(item.topicId) ?? 0;
+    const { isHighSignalProtected, isStrongEnough } = isEligibleForShortlist(item);
+
+    if (isStrongEnough && (curTopicCnt < topicQuota || isHighSignalProtected)) {
+      decisions.set(item.id, {
+        tierBucket: "shortlist",
+        layer3Status: "shortlisted",
+        promotedVia: curTopicCnt < topicQuota ? "guaranteed_quota" : "high_signal_protection",
+      });
+      shortlistCount += 1;
+      topicCounts.set(item.topicId, curTopicCnt + 1);
+    }
+  }
+
+  // Pass 2: High-score overflow pool reclaims empty slots from quieter tracks
+  for (const item of sorted) {
+    if (decisions.has(item.id)) continue;
+    if (shortlistCount >= shortlistTotalCap) break;
+
+    const { isSurvey, isNarrow } = isEligibleForShortlist(item);
+    if (isSurvey || isNarrow || item.finalScore < overflowMinScore) continue;
+
+    const topicQuota = TOPIC_QUOTAS[item.topicId]?.shortlistMax ?? 5;
+    const topicOverflowCap = Math.max(topicQuota, overflowPerTopicCap);
+    const curTopicCnt = topicCounts.get(item.topicId) ?? 0;
+    if (curTopicCnt >= topicOverflowCap) continue;
+
+    decisions.set(item.id, {
+      tierBucket: "shortlist",
+      layer3Status: "shortlisted",
+      promotedVia: "overflow_pool",
+    });
+    shortlistCount += 1;
+    topicCounts.set(item.topicId, curTopicCnt + 1);
+  }
+
+  // Pass 3: Remaining items enter reserve (B-tier)
+  for (const item of sorted) {
+    if (decisions.has(item.id)) continue;
+    decisions.set(item.id, {
+      tierBucket: "reserve",
+      layer3Status: "redline_pass",
+      promotedVia: "reserve",
+    });
+  }
+
+  return decisions;
+}
+
 export async function runStage3And4(issueDate: string): Promise<Stage3And4Result> {
   const rows = await sql<TopCutCandidate[]>`
     SELECT id, arxiv_id, title, authors, affiliations, abstract, pdf_url,
@@ -547,34 +652,27 @@ export async function runStage3And4(issueDate: string): Promise<Stage3And4Result
   });
   const disagreementCount = crossFlags.filter(Boolean).length;
 
-  // Final deterministic S / A / B tiering per independent topic quota (S-tier Fast-Track is quota-free).
+  // Final deterministic S / A / B tiering: Pass 1 guaranteed per-topic floor + high-signal protection, Pass 2 overflow pool.
   scored.sort((a, b) => b.finalScore - a.finalScore);
+  const tierById = assignFinalTiers(
+    scored.map((item) => ({
+      id: item.cand.id,
+      topicId: item.topicId,
+      finalScore: item.finalScore,
+      signalScore: Number(item.cand.signal_score),
+      hfUpvotes: Number(item.cand.hf_upvotes ?? 0),
+      fastTrack: item.fastTrack,
+      checks: item.checks,
+    })),
+  );
+
   let fastTrackCount = 0;
   let shortlistCount = 0;
   let reserveCount = 0;
-  const topicCounts = new Map<string, number>();
-  const tierById = new Map<number, { tierBucket: "fast_track" | "shortlist" | "reserve"; layer3Status: "shortlisted" | "redline_pass" }>();
-
-  for (const item of scored) {
-    if (item.fastTrack) {
-      tierById.set(item.cand.id, { tierBucket: "fast_track", layer3Status: "shortlisted" });
-      fastTrackCount += 1;
-      continue;
-    }
-    const topicQuota = TOPIC_QUOTAS[item.topicId]?.shortlistMax ?? 5;
-    const curTopicCnt = topicCounts.get(item.topicId) ?? 0;
-    const isStrongEnough =
-      item.finalScore >= 42 &&
-      !(item.checks.is_pure_survey_or_opinion.value && item.checks.is_narrow_vertical_cv_or_domain.value);
-
-    if (isStrongEnough && curTopicCnt < topicQuota) {
-      tierById.set(item.cand.id, { tierBucket: "shortlist", layer3Status: "shortlisted" });
-      shortlistCount += 1;
-      topicCounts.set(item.topicId, curTopicCnt + 1);
-    } else {
-      tierById.set(item.cand.id, { tierBucket: "reserve", layer3Status: "redline_pass" });
-      reserveCount += 1;
-    }
+  for (const decision of tierById.values()) {
+    if (decision.tierBucket === "fast_track") fastTrackCount += 1;
+    else if (decision.tierBucket === "shortlist") shortlistCount += 1;
+    else reserveCount += 1;
   }
 
   for (const item of scored) {

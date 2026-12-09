@@ -335,12 +335,39 @@ export default function FrontierResearchPage() {
                         {yr.year}
                       </span>
                       <span className="shrink-0 font-mono text-[11.5px] tabular-nums text-ink-3">
-                        {isEn ? `${yr.days} days` : `${yr.days} 期`}
+                        {isEn ? `${yr.days} issues` : `共 ${yr.days} 期`}
                       </span>
                     </button>
                   );
                 })
               )}
+              {bars.length > 0 &&
+                [...bars]
+                  .reverse()
+                  .slice(0, 12)
+                  .map((b, idx) => {
+                    const issueNo = Math.max(1, stats.totalIssues - idx);
+                    const active = selectedDate === b.day;
+                    return (
+                      <button
+                        key={b.day}
+                        type="button"
+                        onClick={() => updateFilter({ date: active ? null : b.day, month: null })}
+                        className="group flex w-full cursor-pointer items-baseline justify-between gap-2 py-2 pl-2.5 text-left transition-colors"
+                      >
+                        <span
+                          className={`font-mono text-[11.5px] tabular-nums transition-colors ${
+                            active ? "font-semibold text-accent" : "text-ink-2 group-hover:text-accent"
+                          }`}
+                        >
+                          {isEn ? `Issue ${issueNo} · ${b.day.slice(5)}` : `第 ${issueNo} 期 · ${b.day.slice(5)}`}
+                        </span>
+                        <span className="shrink-0 font-mono text-[11px] tabular-nums text-ink-4">
+                          {isEn ? b.papers : `${b.papers} 篇`}
+                        </span>
+                      </button>
+                    );
+                  })}
             </div>
           </div>
         </aside>
@@ -427,11 +454,11 @@ export default function FrontierResearchPage() {
                     <span>
                       {selectedDate
                         ? isEn
-                          ? `ISSUE · ${selectedDate} · ${feed.total} PAPERS`
-                          : `日刊期次 · ${selectedDate} · 共 ${feed.total} 篇`
+                          ? `ISSUE ${feed.activeIssueNumber ?? ""} · ${selectedDate} · ${feed.total} PAPERS`
+                          : `第 ${feed.activeIssueNumber ?? ""} 期 · ${selectedDate} · 共 ${feed.total} 篇`
                         : isEn
-                          ? `ISSUE ${displayIssueNo} · ${feed.total} CURATED PAPERS`
-                          : `第 ${displayIssueNo} 期每日精选 · 共 ${feed.total} 篇`}
+                          ? `LATEST ISSUE ${displayIssueNo} · ${feed.total} CURATED PAPERS`
+                          : `最新第 ${displayIssueNo} 期 · 累计收录 ${feed.total} 篇`}
                     </span>
                     <Link to={l("/all?category=paper")} className="text-ink-3 transition-colors hover:text-accent">
                       {isEn ? "RAW PAPER STREAM →" : "原始论文全量流 →"}

@@ -188,7 +188,7 @@ const PRELIM_TOPIC_RULES: Array<{ topicId: string; patterns: RegExp[]; priority:
     priority: 10,
     patterns: [
       /\b(kv[\s-]?cache|key[\s-]?value\s+cache|episodic\s+memory|working\s+memory|long[\s-]?term\s+memory|agent(?:ic)?\s+memory)\b/i,
-      /\b(memory[\s-]?(?:bank|augmented|compression|consolidation|retrieval|retention|management|hierarchy)|stateful\s+rag|memgpt|context\s+compression|long[\s-]?context\s+memory)\b/i,
+      /\b(memory[\s-]?(?:bank|augmented|compression|consolidation|retrieval|retention|management|hierarchy|bench)|long[\s-]?horizon\s+experience|stateful\s+rag|memgpt|context\s+compression|long[\s-]?context\s+memory|dejavubench|lifetrail)\b/i,
     ],
   },
   {
@@ -204,7 +204,7 @@ const PRELIM_TOPIC_RULES: Array<{ topicId: string; patterns: RegExp[]; priority:
     priority: 8,
     patterns: [
       /\b(speculative\s+decod(?:ing|er)|quantiz(?:ation|ed|ing)|fp4|fp8|int4|sparse\s+attention|flashattention|linear\s+attention|pagedattention)\b/i,
-      /\b(token\s+prun(?:ing|e)|mixture[\s-]of[\s-]experts|moe\s+rout(?:ing|er)|model\s+distillation|cuda\s+kernel|triton\s+kernel|vllm|inference\s+(?:accelerat|throughput|latency)|sub[\s-]?quadratic)\b/i,
+      /\b(token\s+prun(?:ing|e)|mixture[\s-]of[\s-]experts|moe\s+rout(?:ing|er)|cuda\s+kernel|triton\s+kernel|vllm|inference\s+(?:accelerat|throughput|latency)|sub[\s-]?quadratic)\b/i,
     ],
   },
   {
@@ -252,7 +252,7 @@ const PRELIM_TOPIC_RULES: Array<{ topicId: string; patterns: RegExp[]; priority:
     priority: 2,
     patterns: [
       /\b(pretrain(?:ing|ed)|post[\s-]?training|scaling\s+law|supervised\s+fine[\s-]?tuning|\bsft\b|continual\s+pretraining)\b/i,
-      /\b(synthetic\s+(?:data|corpus)|data\s+curat|muon\s+optimizer|adamw|foundation\s+model\s+architecture|curriculum\s+learning)\b/i,
+      /\b(synthetic\s+(?:data|corpus)|data\s+curat|muon\s+optimizer|adamw|foundation\s+model\s+architecture|curriculum\s+learning|(?:knowledge|model)\s+distillation|\blora\b|upcycling|meta[\s-]?learning|post[\s-]?training\s+error)\b/i,
     ],
   },
   {

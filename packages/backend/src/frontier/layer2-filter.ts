@@ -156,6 +156,80 @@ export interface Layer2Result {
 const MAX_MULTIMODAL_PURE_CV_SEATS = 4;
 const MAX_MULTIMODAL_RO_SEATS = 4;
 
+export interface Stage2Selectable {
+  id: number;
+  prelimTopic: string;
+  signalScore: number;
+  pureCv: boolean;
+  isRo: boolean;
+}
+
+/**
+ * Two-pass Stage 2 selection:
+ * Pass 1 preserves independent per-topic bucket quotas (`stage2Max`).
+ * Pass 2 reclaims unfilled global slots (`topLimit`) for high-signal overflow candidates (`signalScore >= 25`, topic cap relaxed to 12),
+ * while still enforcing pure CV / cs.RO multimodal seat caps.
+ */
+export function selectStage2TopCut<T extends Stage2Selectable>(
+  eligible: T[],
+  topLimit = 80,
+  opts: { overflowMinSignal?: number; overflowPerTopicCap?: number } = {},
+): { topSelected: T[]; cvCappedCount: number } {
+  const overflowMinSignal = opts.overflowMinSignal ?? 25;
+  const overflowPerTopicCap = opts.overflowPerTopicCap ?? 12;
+
+  const sorted = [...eligible].sort((a, b) => b.signalScore - a.signalScore);
+  const bucketCounts = new Map<string, number>();
+  const topSelected: T[] = [];
+  const selectedIds = new Set<number>();
+  let multimodalPureCvSeats = 0;
+  let multimodalRoSeats = 0;
+  let cvCappedCount = 0;
+
+  const trySelect = (item: T, maxPerBucket: number): boolean => {
+    const curBucket = bucketCounts.get(item.prelimTopic) ?? 0;
+    if (curBucket >= maxPerBucket) return false;
+
+    if (item.prelimTopic === "multimodal") {
+      if (item.pureCv && multimodalPureCvSeats >= MAX_MULTIMODAL_PURE_CV_SEATS) {
+        cvCappedCount += 1;
+        return false;
+      }
+      if (item.isRo && multimodalRoSeats >= MAX_MULTIMODAL_RO_SEATS) {
+        cvCappedCount += 1;
+        return false;
+      }
+      if (item.pureCv) multimodalPureCvSeats += 1;
+      if (item.isRo) multimodalRoSeats += 1;
+    }
+
+    bucketCounts.set(item.prelimTopic, curBucket + 1);
+    topSelected.push(item);
+    selectedIds.add(item.id);
+    return true;
+  };
+
+  // Pass 1: Independent topic bucket guarantee
+  for (const item of sorted) {
+    if (topSelected.length >= topLimit) break;
+    const bucketCap = TOPIC_QUOTAS[item.prelimTopic]?.stage2Max ?? 8;
+    trySelect(item, bucketCap);
+  }
+
+  // Pass 2: Empty-bucket backfill for high-signal overflow candidates
+  if (topSelected.length < topLimit) {
+    for (const item of sorted) {
+      if (topSelected.length >= topLimit) break;
+      if (selectedIds.has(item.id)) continue;
+      if (item.signalScore < overflowMinSignal) break;
+      const bucketCap = TOPIC_QUOTAS[item.prelimTopic]?.stage2Max ?? 8;
+      trySelect(item, Math.max(bucketCap, overflowPerTopicCap));
+    }
+  }
+
+  return { topSelected, cvCappedCount };
+}
+
 /**
  * Stage 2 (Layer 2): Deterministic Negative Rules + Co-Occurrence Scoring + 10-Topic Independent Bucket Cutoff (0 LLM cost).
  */
@@ -288,37 +362,9 @@ export async function runLayer2Filter(issueDate: string, topLimit = 80): Promise
 
   eligible.sort((a, b) => b.signalScore - a.signalScore);
 
-  // Per-topic independent Stage 2 buckets (max stage2Max per topic, global hard cap topLimit).
+  // Per-topic independent Stage 2 buckets + empty-bucket high-signal backfill (global hard cap topLimit).
   // Pure CV / RO caps are scoped strictly inside the multimodal bucket so other tracks are untouched.
-  const bucketCounts = new Map<string, number>();
-  const topSelected: typeof eligible = [];
-  let multimodalPureCvSeats = 0;
-  let multimodalRoSeats = 0;
-  let cvCappedCount = 0;
-
-  for (const item of eligible) {
-    if (topSelected.length >= topLimit) break;
-
-    const bucketCap = TOPIC_QUOTAS[item.prelimTopic]?.stage2Max ?? 8;
-    const curBucket = bucketCounts.get(item.prelimTopic) ?? 0;
-    if (curBucket >= bucketCap) continue;
-
-    if (item.prelimTopic === "multimodal") {
-      if (item.pureCv && multimodalPureCvSeats >= MAX_MULTIMODAL_PURE_CV_SEATS) {
-        cvCappedCount += 1;
-        continue;
-      }
-      if (item.isRo && multimodalRoSeats >= MAX_MULTIMODAL_RO_SEATS) {
-        cvCappedCount += 1;
-        continue;
-      }
-      if (item.pureCv) multimodalPureCvSeats += 1;
-      if (item.isRo) multimodalRoSeats += 1;
-    }
-
-    bucketCounts.set(item.prelimTopic, curBucket + 1);
-    topSelected.push(item);
-  }
+  const { topSelected, cvCappedCount } = selectStage2TopCut(eligible, topLimit);
 
   const topSet = new Set(topSelected.map((x) => x.id));
   for (const item of eligible) {
