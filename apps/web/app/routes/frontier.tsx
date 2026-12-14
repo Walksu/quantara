@@ -4,7 +4,7 @@ import { SITE } from "@aihot/industry/site";
 import { apiGet } from "../lib/api.server";
 import { localeFromPathname } from "../lib/i18n";
 import { useLocale, useLocalize } from "../i18n/use-locale";
-import { pageMeta } from "../lib/seo";
+import { breadcrumbLd, collectionPageLd, pageMeta } from "../lib/seo";
 import {
   DEFAULT_READING_LISTS,
   DEFAULT_TOPICS,
@@ -48,12 +48,25 @@ export async function loader({ request }: { request: Request }) {
 
 export function meta({ location }: { location?: { pathname: string } } = {}) {
   const isEn = location?.pathname ? localeFromPathname(location.pathname) === "en" : false;
+  const locale = isEn ? "en" : "zh";
+  const path = isEn ? "/en/frontier" : "/frontier";
+  const title = isEn ? "AI Papers of the Day" : "每日 AI 论文精选";
+  const description = (isEn
+    ? `${SITE.name} — Every paper worth reading in AI, hand-picked one day at a time.`
+    : `${SITE.nameZh} — 每一篇值得精读的 AI 论文，每日严选呈现。`
+  ).slice(0, 140);
   return pageMeta({
-    title: isEn ? "AI Papers of the Day" : "每日 AI 论文精选",
-    description: isEn
-      ? `${SITE.name} — Every paper worth reading in AI, hand-picked one day at a time.`
-      : `${SITE.nameZh} — 每一篇值得精读的 AI 论文，每日严选呈现。`,
-    path: isEn ? "/en/frontier" : "/frontier",
+    title,
+    description,
+    path,
+    locale,
+    jsonLd: [
+      breadcrumbLd([
+        { name: isEn ? SITE.nameEn : SITE.nameZh, path: isEn ? "/en" : "/" },
+        { name: isEn ? "Frontier Papers" : "前沿论文", path },
+      ]),
+      collectionPageLd(title, description, path, locale),
+    ],
   });
 }
 

@@ -1,4 +1,10 @@
 // Shared types and contracts for the PRO newsletter module.
+import {
+  FRONTIER_FREE_WEEKLY_ASK_LIMIT,
+  FRONTIER_FREE_WEEKLY_EXPORT_LIMIT,
+  PRO_PERSONAL_PRICE_CNY,
+  PRO_TEAM_PRICE_CNY,
+} from "./pricing.ts";
 
 export type ProIssueStatus = "draft" | "scheduled" | "published";
 export type ProSubscriptionStatus = "active" | "disabled" | "failed";
@@ -271,3 +277,96 @@ export interface HeadlineSlotUpdateInput {
   customCtaUrl?: string | null;
   notes?: string | null;
 }
+
+// ---------------------------------------------------------------------------
+// Frontier Paper Workflow Quotas & Tier Decoupling Metadata
+// ---------------------------------------------------------------------------
+
+export type FrontierQuotaAction = "ask" | "export";
+
+export interface FrontierQuotaStatus {
+  action: FrontierQuotaAction;
+  tier: MemberTier;
+  unlimited: boolean;
+  limit: number | null;
+  used: number;
+  remaining: number | null;
+  windowDays: number;
+  resetAt: string | null;
+}
+
+export interface FrontierPaperAskResponse {
+  answer: string;
+  quota: FrontierQuotaStatus;
+}
+
+export interface FrontierPaperExportResponse {
+  markdown: string;
+  filename: string;
+  quota: FrontierQuotaStatus;
+}
+
+export interface ProRequiredProblemPayload {
+  type?: string;
+  title?: string;
+  status: 403;
+  code: "pro_required";
+  detail: string;
+  quota: FrontierQuotaStatus;
+}
+
+export interface MemberTierSpec {
+  tier: MemberTier;
+  priceCny: number;
+  workflowGroupZh: string;
+  workflowGroupEn: string;
+  frontierAskLimitPerWeek: number | null;
+  frontierExportLimitPerWeek: number | null;
+  apiDailyQuota: number;
+  apiQpm: number;
+  feishuWebhook: boolean;
+  feishu4hLine: boolean;
+  multiSeatSharing: boolean;
+}
+
+export const MEMBER_TIER_SPECS: Record<MemberTier, MemberTierSpec> = {
+  free: {
+    tier: "free",
+    priceCny: 0,
+    workflowGroupZh: "日常浏览与试用体验",
+    workflowGroupEn: "Daily Reading & Trial",
+    frontierAskLimitPerWeek: FRONTIER_FREE_WEEKLY_ASK_LIMIT,
+    frontierExportLimitPerWeek: FRONTIER_FREE_WEEKLY_EXPORT_LIMIT,
+    apiDailyQuota: 0,
+    apiQpm: 0,
+    feishuWebhook: false,
+    feishu4hLine: false,
+    multiSeatSharing: false,
+  },
+  pro_personal: {
+    tier: "pro_personal",
+    priceCny: PRO_PERSONAL_PRICE_CNY,
+    workflowGroupZh: "个人效率工作流",
+    workflowGroupEn: "Personal Efficiency Workflows",
+    frontierAskLimitPerWeek: null,
+    frontierExportLimitPerWeek: null,
+    apiDailyQuota: 0,
+    apiQpm: 0,
+    feishuWebhook: false,
+    feishu4hLine: false,
+    multiSeatSharing: false,
+  },
+  pro_team: {
+    tier: "pro_team",
+    priceCny: PRO_TEAM_PRICE_CNY,
+    workflowGroupZh: "团队基础设施",
+    workflowGroupEn: "Team Infrastructure",
+    frontierAskLimitPerWeek: null,
+    frontierExportLimitPerWeek: null,
+    apiDailyQuota: 5000,
+    apiQpm: 300,
+    feishuWebhook: true,
+    feishu4hLine: true,
+    multiSeatSharing: true,
+  },
+};

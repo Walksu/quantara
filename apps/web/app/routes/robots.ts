@@ -15,6 +15,8 @@ Allow: /
 Allow: /en/
 Allow: /watch
 Allow: /interviews
+Allow: /frontier
+Allow: /frontier/collections/
 Allow: /items/
 Allow: /topics/
 Allow: /articles/
@@ -40,6 +42,8 @@ Allow: /
 Allow: /en/
 Allow: /watch
 Allow: /interviews
+Allow: /frontier
+Allow: /frontier/collections/
 Allow: /items/
 Allow: /topics/
 Allow: /articles/
@@ -70,6 +74,8 @@ Allow: /
 Allow: /en/
 Allow: /watch
 Allow: /interviews
+Allow: /frontier
+Allow: /frontier/collections/
 Allow: /items/
 Allow: /llms.txt
 Allow: /api/v1/

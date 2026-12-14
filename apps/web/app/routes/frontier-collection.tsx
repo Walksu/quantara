@@ -4,7 +4,7 @@ import { SITE } from "@aihot/industry/site";
 import { apiGet } from "../lib/api.server";
 import { localeFromPathname } from "../lib/i18n";
 import { useLocale, useLocalize } from "../i18n/use-locale";
-import { pageMeta } from "../lib/seo";
+import { breadcrumbLd, collectionPageLd, pageMeta } from "../lib/seo";
 import {
   DEFAULT_READING_LISTS,
   DEFAULT_TOPICS,
@@ -110,6 +110,15 @@ export async function loader({ params, request }: { params: { listId?: string };
   return { listId, feed };
 }
 
+function conciseDescription(raw: string, maxLen = 140): string {
+  const clean = raw.replace(/\s+/g, " ").trim();
+  if (clean.length <= maxLen) return clean;
+  const slice = clean.slice(0, maxLen - 1);
+  const lastSpace = slice.lastIndexOf(" ");
+  const cut = lastSpace > maxLen * 0.6 ? slice.slice(0, lastSpace) : slice;
+  return `${cut.replace(/[.,;:\s]+$/, "")}…`;
+}
+
 export function meta({
   loaderData,
   data,
@@ -120,24 +129,37 @@ export function meta({
   location?: { pathname: string };
 }) {
   const isEn = location?.pathname ? localeFromPathname(location.pathname) === "en" : false;
+  const locale = isEn ? "en" : "zh";
   const resolved = loaderData ?? data;
   const listId = resolved?.listId ?? "";
   const item = findCollectionMeta(listId, resolved?.feed?.readingLists);
   if (!item) {
     return pageMeta({
       title: isEn ? "Collection Not Found" : "未找到该专题合集",
-      description: SITE.nameZh,
-      path: location?.pathname || "/frontier",
+      description: isEn ? SITE.nameEn : SITE.nameZh,
+      path: location?.pathname || (isEn ? "/en/frontier" : "/frontier"),
+      locale,
+      noindex: true,
     });
   }
-  const title = isEn
-    ? `${item.shortLabelEn ?? item.labelEn} — Paper Collection`
-    : `${item.shortLabelZh ?? item.labelZh} — 专题论文合集`;
-  const description = (isEn ? item.descriptionEn : item.descriptionZh) ?? SITE.nameZh;
+  const label = isEn ? (item.shortLabelEn ?? item.labelEn) : (item.shortLabelZh ?? item.labelZh);
+  const title = isEn ? `${label} — Paper Collection` : `${label} — 专题论文合集`;
+  const rawDesc = (isEn ? item.descriptionEn : item.descriptionZh) ?? (isEn ? SITE.nameEn : SITE.nameZh);
+  const description = conciseDescription(rawDesc, 140);
+  const path = isEn ? `/en/frontier/collections/${item.id}` : `/frontier/collections/${item.id}`;
   return pageMeta({
     title,
     description,
-    path: isEn ? `/en/frontier/collections/${item.id}` : `/frontier/collections/${item.id}`,
+    path,
+    locale,
+    jsonLd: [
+      breadcrumbLd([
+        { name: isEn ? SITE.nameEn : SITE.nameZh, path: isEn ? "/en" : "/" },
+        { name: isEn ? "Frontier Papers" : "前沿论文", path: isEn ? "/en/frontier" : "/frontier" },
+        { name: label, path },
+      ]),
+      collectionPageLd(title, description, path, locale),
+    ],
   });
 }
 

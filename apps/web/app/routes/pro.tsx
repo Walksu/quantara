@@ -15,7 +15,15 @@ import { CnPayCheckout } from "../features/payments/CnPayCheckout";
 import { PayPalCheckout } from "../features/payments/PayPalCheckout";
 import { StripeLinkCheckout } from "../features/payments/StripeLinkCheckout";
 import { CheckoutLegalNotice } from "../features/payments/CheckoutLegalNotice";
-import { PRO_PERSONAL_PRICE_CNY, PRO_PERSONAL_PRICE_USD, formatUsd } from "@aihot/contracts/pricing";
+import {
+  FRONTIER_FREE_WEEKLY_ASK_LIMIT,
+  FRONTIER_FREE_WEEKLY_EXPORT_LIMIT,
+  PRO_PERSONAL_PRICE_CNY,
+  PRO_PERSONAL_PRICE_USD,
+  PRO_TEAM_PRICE_CNY,
+  PRO_TEAM_PRICE_USD,
+  formatUsd,
+} from "@aihot/contracts/pricing";
 import {
   IconCheck,
   IconDoc,
@@ -212,16 +220,24 @@ export default function ProHubPage() {
   };
 
   useEffect(() => {
-    if (typeof window !== "undefined" && window.location.hash === "#pricing") {
-      const timer = setTimeout(() => {
-        const el = document.getElementById("pricing");
-        if (el) {
-          el.scrollIntoView({ behavior: "smooth" });
-        }
-      }, 100);
-      return () => clearTimeout(timer);
+    if (typeof window === "undefined") return;
+    const hash = window.location.hash;
+    if (hash !== "#plans" && hash !== "#pricing") return;
+    if (activeTab !== "membership") {
+      const next = new URLSearchParams(searchParams);
+      next.set("tab", "membership");
+      next.delete("page");
+      setSearchParams(next, { replace: true });
+      return;
     }
-  }, [activeTab]);
+    const timer = setTimeout(() => {
+      const el = document.getElementById(hash.slice(1)) || document.getElementById("plans") || document.getElementById("pricing");
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth" });
+      }
+    }, 100);
+    return () => clearTimeout(timer);
+  }, [activeTab, searchParams, setSearchParams]);
 
   return (
     <div className="pb-16 pt-5 lg:pt-2">
@@ -749,8 +765,8 @@ export default function ProHubPage() {
                   <p className="mt-1 text-[13px] text-ink-3">
                     {member?.tier === "pro_team"
                       ? (isEn
-                          ? "💎 Enterprise Team PRO active (Valid until 2099) · 300 QPM team flow · 50,000 req/day quota"
-                          : "💎 企业团队版特权生效中（有效期至 2099 年 · 尊享 300 QPM 团队流控与 50,000 次/日配额）")
+                          ? "💎 Team Edition active · Feishu Webhook & 4h Line · 5,000 req/day API · Multi-seat sharing"
+                          : "💎 企业团队版特权生效中 · 飞书群 Webhook / 4小时专线 / 5,000 次/日 API / 多席位共享")
                       : isPro
                       ? isEn
                         ? `PRO valid until: ${new Date(member!.validUntil!).toLocaleDateString("en-US")} (${remainingDays} days remaining)`
@@ -825,93 +841,187 @@ export default function ProHubPage() {
 
           {/* Pricing & Tiers Comparison */}
           <div id="pricing" className="scroll-mt-10">
-            <div className="text-center max-w-xl mx-auto">
+            <div id="plans" className="scroll-mt-10 text-center max-w-2xl mx-auto">
               <h2 className="font-serif text-[24px] font-bold text-ink sm:text-[28px]">
-                {isEn ? "PRO Membership Plans Comparison" : "PRO 内参席位方案对比"}
+                {isEn ? "Free vs Personal PRO vs Team Plans" : "Free 免费版 / PRO 个人版 / Team 团队版对比"}
               </h2>
               <p className="mt-1.5 text-[13.5px] text-ink-3">
                 {isEn
-                  ? "Choose the cognitive upgrade plan that fits you or your engineering team."
-                  : "选择适合您或您团队的认知升级方案，获取专属 16 位激活码。"}
+                  ? "Decoupled around real usage: start free with weekly trials, upgrade to Personal PRO for unlimited personal workflows, or choose Team for shared Feishu & API infrastructure."
+                  : "按真实工作流分层：免费版支持每周试用，PRO 个人版聚焦个人效率工作流，Team 团队版提供飞书专线、API 与多席位基础设施。"}
               </p>
             </div>
 
-            <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2 max-w-4xl mx-auto">
-              {/* Plan 1: 个人专业版 */}
+            <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-3 max-w-6xl mx-auto">
+              {/* Plan 1: Free 免费版 */}
               <div className={`relative flex flex-col justify-between rounded-2xl p-6 sm:p-7 transition-all ${
-                !isTeam && isPro
-                  ? "border-2 border-emerald-500/70 bg-surface shadow-md"
-                  : isTeam
-                  ? "border border-line-soft bg-surface/80 opacity-90"
-                  : "border border-line-soft bg-surface shadow-xs hover:border-gold-deep/50"
+                !isPro
+                  ? "border border-line-strong bg-surface shadow-xs"
+                  : "border border-line-soft bg-surface/80 opacity-90"
               }`}>
-                {!isTeam && isPro && (
-                  <div className="absolute -top-3 right-6 rounded-full bg-emerald-600 px-3 py-0.5 text-[11px] font-bold text-white shadow-xs">
-                    {isEn ? "✓ Current Active Plan" : "✓ 当前生效计划"}
+                {!isPro && (
+                  <div className="absolute -top-3 right-6 rounded-full border border-line bg-surface-2 px-3 py-0.5 text-[11px] font-semibold text-ink-2">
+                    {isEn ? "Current Plan" : "当前方案"}
                   </div>
                 )}
                 <div>
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className="rounded-full bg-amber-soft border border-gold-deep/30 px-3 py-1 text-[12px] font-bold text-gold-deep">
-                        {isEn ? "Personal PRO" : "个人专业版 (Personal PRO)"}
-                      </span>
-                      {isTeam ? (
-                        <span className="rounded-full bg-accent/15 border border-accent/30 px-2 py-0.5 text-[11px] font-bold text-accent">
-                          {isEn ? "💎 Included in Team Plan" : "💎 企业团队版已包含"}
-                        </span>
-                      ) : isPro ? (
-                        <span className="rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
-                          {isEn ? `✓ Active (${remainingDays}d)` : `✓ 生效中 (剩余 ${remainingDays} 天)`}
-                        </span>
-                      ) : null}
-                    </div>
-                    <span className="text-[12px] text-ink-4">{isEn ? "Single Developer License" : "单人极客授权"}</span>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="rounded-full border border-line bg-surface-2 px-3 py-1 text-[12px] font-bold text-ink-2">
+                      {isEn ? "Free" : "Free 免费版"}
+                    </span>
+                    <span className="text-[12px] text-ink-4">{isEn ? "Trial & Reading" : "日常阅读与试用"}</span>
                   </div>
 
                   <div className="mt-4 flex items-baseline gap-1">
                     <span className="text-[28px] font-bold text-ink sm:text-[34px]">
-                      {isEn ? "$39" : "¥229"}
+                      {isEn ? "$0" : "¥0"}
+                    </span>
+                    <span className="text-[13px] text-ink-4">{isEn ? "/ forever" : "/ 永久免费"}</span>
+                  </div>
+                  <p className="mt-1 text-[12.5px] text-ink-4">
+                    {isEn ? "No credit card required · Instant reading & weekly trial" : "无需付费 · 每日精选免费读，核心 AI 工具每周试用"}
+                  </p>
+
+                  <p className="mt-3 text-[13px] text-ink-3">
+                    {isEn
+                      ? "Best for daily AI signal tracking and evaluating Quantara's paper reading tools."
+                      : "适合日常追踪 AI 精选动态、AI 日报与轻度试用前沿论文工具。"}
+                  </p>
+
+                  <div className="mt-5 rounded-xl border border-line-soft bg-surface-2/50 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink-3">
+                    {isEn ? "Trial & Public Access" : "公开阅读与周度试用"}
+                  </div>
+
+                  <ul className="mt-4 space-y-3 text-[13.5px] text-ink-2">
+                    <li className="flex items-start gap-2.5">
+                      <IconCheck size={16} className="mt-0.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <span>{isEn ? "Daily curated AI feed & AI Daily briefings" : "全站每日精选动态 & AI 日报免费阅读"}</span>
+                    </li>
+                    <li className="flex items-start gap-2.5">
+                      <IconCheck size={16} className="mt-0.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <span>
+                        {isEn
+                          ? `Frontier Paper AI Q&A trial (${FRONTIER_FREE_WEEKLY_ASK_LIMIT} asks / week)`
+                          : `前沿论文 AI 提问试用（每周 ${FRONTIER_FREE_WEEKLY_ASK_LIMIT} 次）`}
+                      </span>
+                    </li>
+                    <li className="flex items-start gap-2.5">
+                      <IconCheck size={16} className="mt-0.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <span>
+                        {isEn
+                          ? `Markdown / Obsidian paper export trial (${FRONTIER_FREE_WEEKLY_EXPORT_LIMIT} / week)`
+                          : `一键导出 Markdown / Obsidian 试用（每周 ${FRONTIER_FREE_WEEKLY_EXPORT_LIMIT} 次）`}
+                      </span>
+                    </li>
+                    <li className="flex items-start gap-2.5">
+                      <IconCheck size={16} className="mt-0.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <span>{isEn ? "Summaries & previews for Deep Dive columns" : "原创深度拆解专栏与研报摘要试读"}</span>
+                    </li>
+                  </ul>
+                </div>
+
+                <div className="mt-8 pt-4 border-t border-line-soft space-y-2.5">
+                  <Link
+                    to={isEn ? "/en/frontier" : "/frontier"}
+                    className="block w-full rounded-2xl border border-line bg-surface-2 py-2.5 text-center text-[13px] font-semibold text-ink transition-colors hover:border-accent hover:text-accent"
+                  >
+                    {isEn ? "Try Frontier Papers Free →" : "免费体验前沿论文工具 →"}
+                  </Link>
+                  {!member && (
+                    <button
+                      type="button"
+                      onClick={() => openModal("wechat")}
+                      className="w-full rounded-2xl border border-line-soft bg-surface py-2 text-[12.5px] font-medium text-ink-3 transition-colors hover:text-ink"
+                    >
+                      {isEn ? "Sign in to sync reading preferences" : "免费登录同步偏好与试用配额"}
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Plan 2: PRO 个人版 (¥229/年) */}
+              <div className={`relative flex flex-col justify-between rounded-2xl p-6 sm:p-7 transition-all ${
+                !isTeam && isPro
+                  ? "border-2 border-emerald-500/70 bg-surface shadow-md"
+                  : isTeam
+                  ? "border border-line-soft bg-surface/85 opacity-95"
+                  : "border-2 border-accent/70 bg-surface shadow-md"
+              }`}>
+                {!isTeam && isPro ? (
+                  <div className="absolute -top-3 right-6 rounded-full bg-emerald-600 px-3 py-0.5 text-[11px] font-bold text-white shadow-xs">
+                    {isEn ? "✓ Current Active Plan" : "✓ 当前生效计划"}
+                  </div>
+                ) : !isTeam ? (
+                  <div className="absolute -top-3 right-6 rounded-full bg-accent px-3 py-0.5 text-[11px] font-bold text-white shadow-xs">
+                    {isEn ? "Most Popular · Personal" : "个人研究者首选"}
+                  </div>
+                ) : null}
+
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded-full bg-amber-soft border border-gold-deep/30 px-3 py-1 text-[12px] font-bold text-gold-deep">
+                        {isEn ? "Personal PRO" : "PRO 个人版"}
+                      </span>
+                      {isTeam ? (
+                        <span className="rounded-full bg-accent/15 border border-accent/30 px-2 py-0.5 text-[11px] font-bold text-accent">
+                          {isEn ? "💎 Included in Team" : "💎 团队版已包含"}
+                        </span>
+                      ) : isPro ? (
+                        <span className="rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                          {isEn ? `✓ Active (${remainingDays}d)` : `✓ 生效中 (${remainingDays} 天)`}
+                        </span>
+                      ) : null}
+                    </div>
+                    <span className="text-[12px] text-ink-4">{isEn ? "Single License" : "单人授权"}</span>
+                  </div>
+
+                  <div className="mt-4 flex items-baseline gap-1">
+                    <span className="text-[28px] font-bold text-ink sm:text-[34px]">
+                      {isEn ? formatUsd(PRO_PERSONAL_PRICE_USD) : `¥${PRO_PERSONAL_PRICE_CNY}`}
                     </span>
                     <span className="text-[13px] text-ink-4">{isEn ? "/ yr" : "/ 年"}</span>
                   </div>
                   <p className="mt-1 text-[12.5px] text-ink-4">
-                    {isEn ? "¥229/yr ($39/yr) · or $5/mo entry" : `年付 ¥229 (约 ¥19/月) · 海外 PayPal ${formatUsd(PRO_PERSONAL_PRICE_USD)} / 年`}
-                  </p>
-                  <p className="mt-1 text-[12.5px] text-ink-4">
-                    {isEn ? "¥229/yr ($39/yr) · or $5/mo entry" : `年付 ¥229 (约 ¥19/月) · 海外 PayPal ${formatUsd(PRO_PERSONAL_PRICE_USD)} / 年`}
-                  </p>
-
-                  <p className="mt-2 text-[13px] text-ink-3">
                     {isEn
-                      ? "The core intelligence baseline for senior AI engineers, tech leaders, and builders."
-                      : "面向资深算法工程师、产研决策者与独立开发者的核心认知基准。"}
+                      ? `¥${PRO_PERSONAL_PRICE_CNY}/yr (${formatUsd(PRO_PERSONAL_PRICE_USD)}/yr) · ~¥19/mo`
+                      : `年付 ¥${PRO_PERSONAL_PRICE_CNY}（约 ¥19/月）· 海外 ${formatUsd(PRO_PERSONAL_PRICE_USD)} / 年`}
                   </p>
 
-                  <ul className="mt-6 space-y-3 text-[13.5px] text-ink-2">
-                    <li className="flex items-center gap-2.5">
-                      <IconCheck size={16} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
-                      <span>{isEn ? "Unlimited access to all exclusive deep-dive research columns" : "独家深度专栏智库无限制畅读"}</span>
+                  <p className="mt-3 text-[13px] text-ink-3">
+                    {isEn
+                      ? "Built for researchers, engineers, and builders who want an uninterrupted personal AI workflow."
+                      : "面向 AI 工程师、研究者与独立开发者的完整个人效率工作流。"}
+                  </p>
+
+                  <div className="mt-5 rounded-xl border border-accent/25 bg-accent/8 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-accent">
+                    {isEn ? "Personal Efficiency Workflows" : "Personal Efficiency Workflows · 个人效率工作流"}
+                  </div>
+
+                  <ul className="mt-4 space-y-3 text-[13.5px] text-ink-2">
+                    <li className="flex items-start gap-2.5 font-medium">
+                      <IconCheck size={16} className="mt-0.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <span>{isEn ? "Unlimited AI paper Q&A grounded in full paper sections" : "无限次论文提问（基于全文切片深度问答）"}</span>
                     </li>
-                    <li className="flex items-center gap-2.5">
-                      <IconCheck size={16} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
-                      <span>{isEn ? "Official Feishu morning standup digest push integration" : "官方飞书读者晨会群专属入群推送"}</span>
+                    <li className="flex items-start gap-2.5 font-medium">
+                      <IconCheck size={16} className="mt-0.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <span>{isEn ? "Unlimited one-click Export to Markdown / Obsidian (YAML + BibTeX)" : "一键导出 Markdown / Obsidian（含 YAML 与 BibTeX，无限次）"}</span>
                     </li>
-                    <li className="flex items-center gap-2.5">
-                      <IconCheck size={16} className="text-gold-deep shrink-0" />
+                    <li className="flex items-start gap-2.5">
+                      <IconCheck size={16} className="mt-0.5 text-gold-deep shrink-0" />
                       <span className="font-semibold text-gold-deep">
                         {isEn
-                          ? "Full free access to all annual whitepapers & digital assets (Save $180+)"
-                          : "历年重磅白皮书与数字资产 0 元全量畅读 (立省 ¥1,200+)"}
+                          ? "Full access to all original Deep Dive columns & whitepapers"
+                          : "原创专栏全文畅读 + 历年重磅白皮书与数字资产 0 元解锁"}
                       </span>
                     </li>
-                    <li className="flex items-center gap-2.5">
-                      <IconCheck size={16} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
-                      <span>{isEn ? "Full Commercial DaaS / MCP API Key included (60 QPM, 5,000 req/day)" : "包含商业级 DaaS / MCP 开发者 API Key（60 QPM，每日 5,000 次充裕配额）"}</span>
+                    <li className="flex items-start gap-2.5">
+                      <IconCheck size={16} className="mt-0.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <span>{isEn ? "Full-site historical archive search across all channels" : "全站历史检索（全周期动态、论文与专题归档）"}</span>
                     </li>
-                    <li className="flex items-center gap-2.5">
-                      <IconCheck size={16} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
-                      <span>{isEn ? "Fast account binding and 16-character license key" : "微信快捷绑定与 16 位授权码"}</span>
+                    <li className="flex items-start gap-2.5">
+                      <IconCheck size={16} className="mt-0.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <span>{isEn ? "Private Radar (Personal Sandbox) & official Feishu digest group" : "私有雷达（Personal Sandbox）+ 官方飞书读者晨会群"}</span>
                     </li>
                   </ul>
                 </div>
@@ -920,9 +1030,9 @@ export default function ProHubPage() {
                   {(isTeam || isPro) && (
                     <div className="rounded-xl border border-line-soft bg-surface-2/60 p-3 text-[12px] text-ink-3">
                       {isTeam ? (
-                        <span>💎 当前账号尊享企业团队版顶配特权。您仍可在此为他人购买个人版、或在线延长个人会员有效期。</span>
+                        <span>💎 当前账号尊享团队版顶配特权。您仍可在此为他人购买个人版或在线延长个人会员有效期。</span>
                       ) : (
-                        <span>✓ 个人专业版特权生效中（剩余 {remainingDays} 天）。可直接在此在线续费 1 年（有效期自动累加顺延）。</span>
+                        <span>✓ PRO 个人版特权生效中（剩余 {remainingDays} 天）。可直接在此在线续费 1 年（有效期自动累加顺延）。</span>
                       )}
                     </div>
                   )}
@@ -947,7 +1057,7 @@ export default function ProHubPage() {
                 </div>
               </div>
 
-              {/* Plan 2: 企业团队席位 */}
+              {/* Plan 3: Team 团队版 (¥1,299/年) */}
               <div className={`relative flex flex-col justify-between rounded-2xl p-6 sm:p-7 transition-all ${
                 isTeam
                   ? "border-2 border-accent bg-accent/5 shadow-md"
@@ -956,14 +1066,14 @@ export default function ProHubPage() {
                 <div className={`absolute -top-3 right-6 rounded-full px-3 py-0.5 text-[11px] font-bold text-white shadow-xs ${
                   isTeam ? "bg-accent" : "bg-gold-deep"
                 }`}>
-                  {isTeam ? (isEn ? "💎 Currently Active Plan" : "💎 当前尊享生效中") : isPro ? (isEn ? "🚀 Recommended Upgrade" : "🚀 极速升级推荐") : (isEn ? "Recommended for Teams" : "企业高管推荐")}
+                  {isTeam ? (isEn ? "💎 Currently Active Plan" : "💎 当前尊享生效中") : isPro ? (isEn ? "🚀 Team Upgrade" : "🚀 团队基础设施升级") : (isEn ? "For Teams & Orgs" : "企业产研团队推荐")}
                 </div>
 
                 <div>
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <span className="rounded-full bg-amber-soft px-3 py-1 text-[12px] font-bold text-gold-deep">
-                        {isEn ? "Team Edition (Corporate Seats)" : "企业团队版 (Team PRO)"}
+                        {isEn ? "Team Edition" : "Team 团队版"}
                       </span>
                       {isTeam && (
                         <span className="rounded-full bg-accent text-white px-2 py-0.5 text-[11px] font-bold shadow-xs">
@@ -971,42 +1081,51 @@ export default function ProHubPage() {
                         </span>
                       )}
                     </div>
-                    <span className="text-[12px] font-semibold text-gold-deep">{isEn ? "5–20 Team Seats" : "5~20 团队席位"}</span>
+                    <span className="text-[12px] font-semibold text-gold-deep">{isEn ? "Multi-Seat Sharing" : "多席位共享"}</span>
                   </div>
 
                   <div className="mt-4 flex items-baseline gap-1">
                     <span className="text-[28px] font-bold text-ink sm:text-[34px]">
-                      {isEn ? "$499" : "¥2,999"}
+                      {isEn ? formatUsd(PRO_TEAM_PRICE_USD) : `¥${PRO_TEAM_PRICE_CNY.toLocaleString("en-US")}`}
                     </span>
-                    <span className="text-[13px] text-ink-4">{isEn ? "~ $999 / yr" : "~ ¥6,999 / 年"}</span>
+                    <span className="text-[13px] text-ink-4">{isEn ? "/ yr" : "/ 年"}</span>
                   </div>
-
-                  <p className="mt-2 text-[13px] text-ink-3">
+                  <p className="mt-1 text-[12.5px] text-ink-4">
                     {isEn
-                      ? "Intelligence firepower for AI startups, enterprise business units, and VC teams."
-                      : "面向 AI 创业团队、大厂业务线与科技投资机构的信息流武装。"}
+                      ? `¥${PRO_TEAM_PRICE_CNY.toLocaleString("en-US")}/yr · Includes full Personal PRO for every seat`
+                      : `年付 ¥${PRO_TEAM_PRICE_CNY.toLocaleString("en-US")} · 含全员个人效率工作流 + 团队基础设施`}
                   </p>
 
-                  <ul className="mt-6 space-y-3 text-[13.5px] text-ink-2">
-                    <li className="flex items-center gap-2.5 font-medium">
-                      <IconCheck size={16} className="text-gold-deep shrink-0" />
-                      <span>{isEn ? "Enterprise private Feishu/Slack webhook direct push channel" : "企业私有飞书群 Webhook 专属直推通道"}</span>
+                  <p className="mt-3 text-[13px] text-ink-3">
+                    {isEn
+                      ? "Shared intelligence delivery, API automation, and multi-seat governance for AI teams."
+                      : "面向 AI 研发团队、实验室与投资机构的团队级情报分发与数据基础设施。"}
+                  </p>
+
+                  <div className="mt-5 rounded-xl border border-gold-deep/30 bg-amber-soft/50 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-gold-deep">
+                    {isEn ? "Team Infrastructure" : "Team Infrastructure · 团队基础设施"}
+                  </div>
+
+                  <ul className="mt-4 space-y-3 text-[13.5px] text-ink-2">
+                    <li className="flex items-start gap-2.5">
+                      <IconCheck size={16} className="mt-0.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <span>{isEn ? "Everything in Personal PRO for all team seats" : "包含 PRO 个人版全部个人效率工作流（无限提问/导出/专栏/雷达）"}</span>
                     </li>
-                    <li className="flex items-center gap-2.5 font-medium">
-                      <IconCheck size={16} className="text-gold-deep shrink-0" />
-                      <span>{isEn ? "Shared activation and exclusive access for 5 to 20 members" : "支持 5 ~ 20 个成员共享激活与专栏权限"}</span>
+                    <li className="flex items-start gap-2.5 font-medium">
+                      <IconCheck size={16} className="mt-0.5 text-gold-deep shrink-0" />
+                      <span>{isEn ? "Feishu group Webhook direct briefing delivery" : "飞书群 Webhook 专属直推（自动同步内参富文本卡片）"}</span>
                     </li>
-                    <li className="flex items-center gap-2.5">
-                      <IconCheck size={16} className="text-gold-deep shrink-0" />
-                      <span>{isEn ? "Enterprise MCP / DaaS structured intelligence API support" : "MCP / DaaS 结构化情报 API 订阅支持"}</span>
+                    <li className="flex items-start gap-2.5 font-medium">
+                      <IconCheck size={16} className="mt-0.5 text-gold-deep shrink-0" />
+                      <span>{isEn ? "4-Hour Team Feishu Intelligence Line (real-time sync)" : "4 小时专线（团队飞书高频实时情报变量同步）"}</span>
                     </li>
-                    <li className="flex items-center gap-2.5">
-                      <IconCheck size={16} className="text-gold-deep shrink-0" />
-                      <span>{isEn ? "Closed-door Q&A and architecture selection consultations" : "主理人闭门私享答疑与技术选型交流"}</span>
+                    <li className="flex items-start gap-2.5 font-medium">
+                      <IconCheck size={16} className="mt-0.5 text-gold-deep shrink-0" />
+                      <span>{isEn ? "5,000 req/day Commercial DaaS & MCP API quota (300 QPM)" : "5,000 次/日 API（商业级 DaaS / MCP 接口与 300 QPM 团队流控）"}</span>
                     </li>
-                    <li className="flex items-center gap-2.5">
-                      <IconCheck size={16} className="text-gold-deep shrink-0" />
-                      <span>{isEn ? "Corporate wire transfer, official contracts, and VAT invoices" : "支持企业对公转账与正规增值税发票"}</span>
+                    <li className="flex items-start gap-2.5">
+                      <IconCheck size={16} className="mt-0.5 text-gold-deep shrink-0" />
+                      <span>{isEn ? "Multi-seat license sharing, corporate contracts & VAT invoices" : "多席位共享激活（5~20 成员）· 支持对公转账与正规专票"}</span>
                     </li>
                   </ul>
                 </div>
@@ -1017,14 +1136,14 @@ export default function ProHubPage() {
                       <div className="rounded-2xl border border-accent/30 bg-accent/10 p-3.5 text-center sm:text-left">
                         <div className="flex items-center justify-between">
                           <span className="text-[13px] font-bold text-accent">
-                            💎 团队版 300 QPM 流控生效中
+                            💎 团队版基础设施生效中
                           </span>
                           <span className="rounded-full bg-accent text-white px-2 py-0.5 text-[10px] font-semibold">
-                            长期有效
+                            5,000 次/日 API
                           </span>
                         </div>
                         <p className="mt-1 text-[12px] text-ink-3">
-                          包含 50,000次/天配额、全量 9 项 MCP Tools、私有飞书直推与专票对公支持。
+                          包含飞书群 Webhook、4 小时专线、5,000 次/日 API（300 QPM）与多席位共享支持。
                         </p>
                       </div>
 
@@ -1047,14 +1166,14 @@ export default function ProHubPage() {
                   ) : isPro ? (
                     <div className="space-y-3">
                       <div className="rounded-2xl border border-gold-deep/30 bg-amber-soft/20 p-3 text-center sm:text-left text-[12px] text-ink-3">
-                        🚀 <strong>支持差价补齐升级：</strong>现有个人版剩余有效期可折算补齐差价，立即升舱至 300 QPM 团队席位。
+                        🚀 <strong>支持差价补齐升级：</strong>现有个人版剩余有效期可折算补齐差价，升级至 ¥1,299/年 团队基础设施版。
                       </div>
                       <div className="flex flex-col sm:flex-row gap-2">
                         <Link
                           to={isEn ? "/en/sponsor" : "/sponsor"}
                           className="flex-1 text-center rounded-2xl bg-gold-deep py-2.5 text-[13.5px] font-semibold text-white shadow-xs hover:opacity-95 transition-opacity"
                         >
-                          {isEn ? "Upgrade to Team Edition ↗" : "申请升级为企业团队版 ↗"}
+                          {isEn ? "Upgrade to Team Edition ↗" : "申请升级为 Team 团队版 ↗"}
                         </Link>
                         <button
                           type="button"
@@ -1089,7 +1208,7 @@ export default function ProHubPage() {
             </div>
 
             {/* Corporate Procurement Contact */}
-            <div className="mt-8 rounded-2xl border border-line-soft bg-surface-2/60 p-5 max-w-4xl mx-auto text-center sm:text-left flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div className="mt-8 rounded-2xl border border-line-soft bg-surface-2/60 p-5 max-w-6xl mx-auto text-center sm:text-left flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
               <div>
                 <h4 className="font-semibold text-[14.5px] text-ink">
                   {isEn ? "Need corporate procurement or customized contracts?" : "需要企业采购洽谈或定制合同发票？"}

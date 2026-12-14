@@ -9,7 +9,7 @@ import { CATEGORY_LABELS_EN, localizedPath } from "../i18n/locale";
 import { homeFilterLine, t } from "../i18n/messages";
 import { useLocale, useLocalize } from "../i18n/use-locale";
 import { Timeline } from "../features/feed/Timeline";
-import { HomeLead } from "../features/feed/HomeHero";
+import { HomeLead, HomeValueBanner } from "../features/feed/HomeHero";
 import { IconSearch } from "../components/icons";
 import { beijingDate } from "../lib/format";
 import { CUSTOM_RULES_COOKIE_KEY, MUTED_COOKIE_KEY, useSourcePreferences } from "../lib/source-preferences";
@@ -209,6 +209,27 @@ export default function Home() {
             </select>
           </label>
 
+          <div className="flex items-center gap-1.5 text-[12.5px]">
+            <Link
+              to={l("/hot")}
+              className="rounded-full border border-line-soft bg-surface-2/60 px-2.5 py-1 text-ink-3 transition-colors hover:border-line hover:text-ink"
+            >
+              {t(locale, "nav.hot")}
+            </Link>
+            <Link
+              to={l("/all")}
+              className="rounded-full border border-line-soft bg-surface-2/60 px-2.5 py-1 text-ink-3 transition-colors hover:border-line hover:text-ink"
+            >
+              {t(locale, "nav.all")}
+            </Link>
+            <Link
+              to={l("/topics")}
+              className="rounded-full border border-line-soft bg-surface-2/60 px-2.5 py-1 text-ink-3 transition-colors hover:border-line hover:text-ink"
+            >
+              {t(locale, "nav.topics")}
+            </Link>
+          </div>
+
           <button
             type="button"
             onClick={openDrawer}
@@ -227,6 +248,9 @@ export default function Home() {
           </Link>
         </div>
       </div>
+
+      {/* Restrained Value Proposition Banner for cold/anonymous visitors */}
+      <HomeValueBanner />
 
       {/* Frameless Editorial Hero Spread */}
       <HomeLead cards={data.cards} hot={data.hot} dayCounts={data.dayCounts} />

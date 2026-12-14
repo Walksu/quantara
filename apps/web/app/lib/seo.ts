@@ -88,9 +88,10 @@ export function pageMeta(input: PageMetaInput): MetaDescriptor[] {
 
   // Webmaster & Search Engine Verification (Google, Baidu, Bing)
   if (path === "/" || path === "/en" || bare === "/") {
-    const googleVerify = process.env.GOOGLE_SITE_VERIFICATION;
-    const baiduVerify = process.env.BAIDU_SITE_VERIFICATION;
-    const bingVerify = process.env.BING_SITE_VERIFICATION;
+    const env = typeof process !== "undefined" ? process.env : undefined;
+    const googleVerify = env?.GOOGLE_SITE_VERIFICATION;
+    const baiduVerify = env?.BAIDU_SITE_VERIFICATION;
+    const bingVerify = env?.BING_SITE_VERIFICATION;
     if (googleVerify) tags.push({ name: "google-site-verification", content: googleVerify });
     if (baiduVerify) tags.push({ name: "baidu-site-verification", content: baiduVerify });
     if (bingVerify) tags.push({ name: "msvalidate.01", content: bingVerify });
@@ -176,6 +177,83 @@ export function articleLd(input: ArticleLdInput) {
     publisher: organizationLd(),
     ...(input.category ? { articleSection: input.category } : {}),
     ...(input.keywords && input.keywords.length > 0 ? { keywords: input.keywords.join(", ") } : {}),
+  };
+}
+
+export const newsArticleLd = articleLd;
+
+function safeIsoDate(value: string | Date): string | undefined {
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
+}
+
+export interface ScholarlyArticleLdInput {
+  title: string;
+  description: string;
+  path: string;
+  publishedAt: string | Date;
+  updatedAt?: string | Date | null;
+  image?: string | null;
+  authors?: string | string[] | null;
+  affiliations?: string | null;
+  arxivId?: string | null;
+  arxivUrl?: string | null;
+  pdfUrl?: string | null;
+  venueLabel?: string | null;
+  topic?: string | null;
+  keywords?: string[];
+  locale?: Locale;
+}
+
+/** Schema.org ScholarlyArticle structured data for frontier papers, Google Scholar / Search & GEO citations. */
+export function scholarlyArticleLd(input: ScholarlyArticleLdInput) {
+  const base = siteUrl();
+  const locale = input.locale ?? "zh";
+  const url = `${base}${input.path}`;
+  const pubDate = safeIsoDate(input.publishedAt);
+  const modDate = input.updatedAt ? safeIsoDate(input.updatedAt) : pubDate;
+  const image = input.image
+    ? (input.image.startsWith("http") ? input.image : `${base}${input.image}`)
+    : `${base}/og/${locale === "en" ? "site-en.png" : "site.png"}`;
+
+  const authorList = (
+    Array.isArray(input.authors)
+      ? input.authors
+      : (input.authors ?? "").split(",")
+  )
+    .map((a) => a.trim())
+    .filter(Boolean);
+
+  const sameAs = [input.arxivUrl, input.pdfUrl].filter((u): u is string => Boolean(u && /^https?:\/\//i.test(u)));
+
+  return {
+    "@context": "https://schema.org",
+    "@type": "ScholarlyArticle",
+    headline: input.title,
+    name: input.title,
+    description: input.description,
+    inLanguage: locale === "en" ? "en-US" : "zh-CN",
+    mainEntityOfPage: {
+      "@type": "WebPage",
+      "@id": url,
+    },
+    url,
+    image: [image],
+    ...(pubDate ? { datePublished: pubDate } : {}),
+    ...(modDate ? { dateModified: modDate } : {}),
+    author: authorList.length > 0
+      ? authorList.map((name) => ({
+          "@type": "Person",
+          name,
+          ...(input.affiliations ? { affiliation: { "@type": "Organization", name: input.affiliations } } : {}),
+        }))
+      : organizationLd(),
+    publisher: organizationLd(),
+    ...(input.arxivId ? { identifier: `arXiv:${input.arxivId}` } : {}),
+    ...(input.venueLabel ? { isPartOf: { "@type": "Periodical", name: input.venueLabel } } : {}),
+    ...(input.topic ? { articleSection: input.topic } : {}),
+    ...(input.keywords && input.keywords.length > 0 ? { keywords: input.keywords.join(", ") } : {}),
+    ...(sameAs.length > 0 ? { sameAs } : {}),
   };
 }
 

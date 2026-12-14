@@ -1,14 +1,134 @@
 // Frameless editorial hero spread matching code_artifact.html:
 // 1.55fr lead story (only image on the page + serif medium headline + audio trigger)
 // and 1fr right wire column ("还在架上"), divided by 1px hairlines.
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import type { HotStripEntry, TimelineCard } from "@aihot/contracts/site";
 import { CATEGORY_LABELS } from "@aihot/contracts/taxonomy";
 import { DailyBriefButton } from "../../components/audio/DailyBriefButton";
+import { IconClose } from "../../components/icons";
 import { CATEGORY_LABELS_EN } from "../../i18n/locale";
 import { beijingDate, shortSourceName } from "../../lib/format";
 import { homeReadFrom, t } from "../../i18n/messages";
 import { useLocale, useLocalize } from "../../i18n/use-locale";
+import { useMember } from "../../lib/member";
+
+const VALUE_BANNER_DISMISSED_KEY = "quantara_home_value_banner_dismissed_v1";
+
+const CORE_AI_CATEGORIES = new Set(["ai-models", "infra", "agent", "paper", "ai-products", "embodied"]);
+const CORE_AI_TAGS = new Set([
+  "模型发布", "论文/研究", "Agent", "编码", "AI编码", "推理", "多模态",
+  "数据/训练", "部署/工程", "MCP/工具调用", "评测/基准", "具身智能", "安全/对齐",
+  "OpenAI", "Anthropic", "DeepSeek", "DeepMind", "Google", "Meta", "xAI",
+  "Hugging Face", "arXiv",
+]);
+const CORE_AI_PATTERN = /\b(llm|large\s+language\s+model|gpt-?\d|chatgpt|claude|gemini|deepseek|qwen|kimi|llama|mistral|grok|openai|anthropic|deepmind|hugging\s?face|arxiv|agent|agentic|ai\s?coding|coding\s?agent|cursor|claude\s?code|codex|reasoning|inference|vllm|sglang|transformer|diffusion|multimodal|rag|mcp|gpu|tpu|nvidia|blackwell|cuda|vla|embodied|robotics|foundation\s?model|alignment|benchmark|ai\s+model|ai\s+chip)\b|大模型|智能体|推理|算力|论文|多模态|具身/i;
+const GENERIC_NON_AI_PATTERN = /\b(dropbear|openssh|openssl|glibc|sudo|systemd|busybox|linux\s+kernel|kernel\s+cve|ssh\s+server|cve-\d{4}-\d+|nginx|apache\s+http|postgres\s+cve|windows\s+patch|firmware\s+update)\b/i;
+
+export function isGenericNonAiNoise(card: TimelineCard): boolean {
+  const { item } = card;
+  if (item.tags.some((tag) => tag === "非AI/通用工具" || tag === "非AI")) {
+    return true;
+  }
+  const text = `${item.title} ${item.titleEn || ""} ${item.summary || ""} ${item.summaryEn || ""}`;
+  if (GENERIC_NON_AI_PATTERN.test(text) && !CORE_AI_PATTERN.test(text) && !CORE_AI_CATEGORIES.has(item.category ?? "")) {
+    return true;
+  }
+  return false;
+}
+
+export function isCoreAiLeadCandidate(card: TimelineCard): boolean {
+  if (isGenericNonAiNoise(card)) return false;
+  const { item } = card;
+  if (item.category && CORE_AI_CATEGORIES.has(item.category)) return true;
+  if (item.tags.some((tag) => CORE_AI_TAGS.has(tag))) return true;
+  const text = `${item.title} ${item.titleEn || ""} ${item.summary || ""} ${item.summaryEn || ""} ${item.source.name}`;
+  return CORE_AI_PATTERN.test(text);
+}
+
+export function selectHomeLead(cards: TimelineCard[]): { lead: TimelineCard | null; shelfCards: TimelineCard[] } {
+  const ranked = [...todayCards(cards)].sort((a, b) => (b.item.score ?? -1) - (a.item.score ?? -1));
+  if (ranked.length === 0) return { lead: null, shelfCards: [] };
+
+  const coreLead = ranked.find((c) => isCoreAiLeadCandidate(c));
+  const nonNoiseLead = ranked.find((c) => !isGenericNonAiNoise(c));
+  const lead = coreLead ?? nonNoiseLead ?? ranked[0]!;
+
+  const remaining = ranked.filter((c) => c.item.id !== lead.item.id);
+  const cleanRemaining = remaining.filter((c) => !isGenericNonAiNoise(c));
+  const noiseRemaining = remaining.filter((c) => isGenericNonAiNoise(c));
+  const shelfCards = [...cleanRemaining, ...noiseRemaining].slice(0, 4);
+
+  return { lead, shelfCards };
+}
+
+export function HomeValueBanner() {
+  const locale = useLocale();
+  const l = useLocalize();
+  const { member, loading } = useMember();
+  const [mounted, setMounted] = useState(false);
+  const [dismissed, setDismissed] = useState(true);
+
+  useEffect(() => {
+    setMounted(true);
+    try {
+      setDismissed(window.localStorage.getItem(VALUE_BANNER_DISMISSED_KEY) === "1");
+    } catch {
+      setDismissed(false);
+    }
+  }, []);
+
+  if (!mounted || loading || member || dismissed) return null;
+
+  const handleDismiss = () => {
+    setDismissed(true);
+    try {
+      window.localStorage.setItem(VALUE_BANNER_DISMISSED_KEY, "1");
+    } catch {
+      // Ignore storage errors
+    }
+  };
+
+  return (
+    <div
+      role="region"
+      aria-label={t(locale, "home.valuePropBadge")}
+      className="mt-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-control border border-line bg-surface-2/70 px-3.5 py-2 text-[12.5px] text-ink-3"
+    >
+      <div className="flex min-w-0 flex-1 items-center gap-2.5">
+        <span className="shrink-0 rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent-ink">
+          {t(locale, "home.valuePropBadge")}
+        </span>
+        <span className="truncate text-ink-2">
+          {t(locale, "home.valuePropTitle")}
+        </span>
+      </div>
+      <div className="flex shrink-0 items-center gap-3">
+        <Link
+          to={l("/frontier")}
+          className="font-medium text-accent transition-opacity hover:opacity-80"
+        >
+          {t(locale, "home.valuePropFrontier")} →
+        </Link>
+        <Link
+          to={l("/about")}
+          className="text-ink-3 transition-colors hover:text-ink"
+        >
+          {t(locale, "home.valuePropAbout")}
+        </Link>
+        <button
+          type="button"
+          onClick={handleDismiss}
+          aria-label={t(locale, "home.valuePropDismiss")}
+          title={t(locale, "home.valuePropDismiss")}
+          className="grid size-6 place-items-center rounded-full text-ink-4 transition-colors hover:bg-bg-sunk hover:text-ink"
+        >
+          <IconClose size={13} />
+        </button>
+      </div>
+    </div>
+  );
+}
 
 function hrefOf(entry: HotStripEntry, l: (path: string) => string): string {
   if (entry.storyPublicId) return l(`/story/${entry.storyPublicId}`);
@@ -34,11 +154,10 @@ export function HomeLead({ cards, hot }: { cards: TimelineCard[]; hot: HotStripE
   const locale = useLocale();
   const isEn = locale === "en";
   const l = useLocalize();
-  const ranked = [...todayCards(cards)].sort((a, b) => (b.item.score ?? -1) - (a.item.score ?? -1));
-  const lead = ranked[0];
+  const { lead, shelfCards } = selectHomeLead(cards);
   if (!lead) return null;
 
-  const shelf: Array<{ title: string; to: string; cat?: string; source?: string }> = ranked.slice(1, 5).map((c) => ({
+  const shelf: Array<{ title: string; to: string; cat?: string; source?: string }> = shelfCards.map((c) => ({
     title: isEn ? (c.item.titleEn || c.item.title) : c.item.title,
     to: l(`/items/${c.item.id}`),
     cat: c.item.category ? ((isEn && CATEGORY_LABELS_EN[c.item.category]) || CATEGORY_LABELS[c.item.category]) : undefined,

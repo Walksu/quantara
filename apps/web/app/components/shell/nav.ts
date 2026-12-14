@@ -23,12 +23,13 @@ export const SIDEBAR: Array<{ title: string; items: NavItem[] }> = [
   {
     title: "内容",
     items: [
-      { to: "/", labelKey: "nav.featured", label: "精选", icon: IconBolt, end: true },
+      { to: "/", labelKey: "nav.featured", label: "今日精选", icon: IconBolt, end: true },
+      { to: "/frontier", labelKey: "nav.frontier", label: "前沿论文", icon: IconSparkles },
+      { to: "/daily", labelKey: "nav.daily", label: "AI 日报", icon: IconDoc },
+      { to: "/deep-dives", labelKey: "nav.deepDives", label: "深度拆解", icon: IconApps },
       { to: "/explore", labelKey: "nav.explore", label: "基态探索 / Agent 问答", icon: IconSparkles },
       { to: "/all", labelKey: "nav.all", label: "全部动态", icon: IconList },
-      { to: "/frontier", labelKey: "nav.frontier", label: "前沿研究", icon: IconSparkles },
       { to: "/hot", labelKey: "nav.hot", label: "热点榜", icon: IconFlame },
-      { to: "/daily", labelKey: "nav.daily", label: "AI 日报", icon: IconDoc },
       { to: "/topics", labelKey: "nav.topics", label: "主题", icon: IconGrid },
       { to: "/library", labelKey: "nav.library", label: "文章库", icon: IconDoc },
       { to: "/watch", labelKey: "nav.watch", label: "视听", icon: IconVideo },
@@ -74,42 +75,41 @@ export const TABBAR: NavItem[] = [
 ];
 
 /** Pages reached from the mobile "更多" tab keep that tab highlighted. */
-export const MORE_PATHS = ["/more", "/frontier", "/sources", "/hot", "/topics", "/library", "/watch", "/interviews", "/pro", "/reports", "/council", "/products", "/sponsor", "/starred", "/leaderboard", "/codex-reset", "/agent", "/developer", "/about", "/changelog", "/feedback", "/terms", "/privacy"];
+export const MORE_PATHS = ["/more", "/frontier", "/deep-dives", "/sources", "/hot", "/topics", "/library", "/watch", "/interviews", "/pro", "/reports", "/council", "/products", "/sponsor", "/starred", "/leaderboard", "/codex-reset", "/agent", "/developer", "/about", "/changelog", "/feedback", "/terms", "/privacy"];
 
-/** Desktop top bar. About, the changelog and feedback live in the footer, not here. */
+/** Desktop top bar: converged 4+1 navigation. Secondary entries live in TOP_NAV_MORE. */
 export const TOP_NAV: NavItem[] = [
-  { to: "/", labelKey: "nav.featured", label: "精选", icon: IconBolt, end: true },
-  { to: "/all", labelKey: "nav.all", label: "全部动态", icon: IconList },
-  { to: "/frontier", labelKey: "nav.frontier", label: "前沿研究", icon: IconSparkles },
-  { to: "/hot", labelKey: "nav.hot", label: "热点榜", icon: IconFlame },
+  { to: "/", labelKey: "nav.featured", label: "今日精选", icon: IconBolt, end: true },
+  { to: "/frontier", labelKey: "nav.frontier", label: "前沿论文", icon: IconSparkles },
   { to: "/daily", labelKey: "nav.daily", label: "AI 日报", icon: IconDoc },
-  { to: "/topics", labelKey: "nav.topics", label: "主题", icon: IconGrid },
-  { to: "/library", labelKey: "nav.library", label: "文章库", icon: IconDoc },
-  { to: "/watch", labelKey: "nav.watch", label: "视听", icon: IconVideo },
-  { to: "/interviews", labelKey: "nav.interviews", label: "访谈", icon: IconUsers },
-  { to: "/pro", labelKey: "nav.pro", label: "PRO通讯", icon: IconMail },
-  { to: "/products", labelKey: "nav.products", label: "行业产品", icon: IconApps },
+  { to: "/deep-dives", labelKey: "nav.deepDives", label: "深度拆解", icon: IconApps },
+  { to: "/pro", labelKey: "nav.pro", label: "PRO", icon: IconMail },
 ];
 
-/** Secondary and expansion modules shown in the More dropdown */
+/** Secondary and expansion modules shown in the More dropdown and mobile drawer. */
 export const TOP_NAV_MORE: NavItem[] = [
-  { to: "/sources", labelKey: "nav.sources" as const, label: "信源全景 / 共建", icon: IconGlobe },
-  { to: "/developer", labelKey: "nav.developer" as const, label: "开放平台 / API", icon: IconPlug },
+  { to: "/hot", labelKey: "nav.hot", label: "热点榜", icon: IconFlame },
+  { to: "/all", labelKey: "nav.all", label: "全部动态", icon: IconList },
+  { to: "/topics", labelKey: "nav.topics", label: "主题", icon: IconGrid },
+  { to: "/sources", labelKey: "nav.sources" as const, label: "信源共建", icon: IconGlobe },
   { to: "/reports", labelKey: "nav.reports", label: "白皮书研报", icon: IconDoc },
   { to: "/council", labelKey: "nav.council", label: "私享智囊团", icon: IconUsers },
   ...(FEATURES.leaderboard ? [{ to: "/leaderboard", labelKey: "nav.leaderboard" as const, label: "模型榜", icon: IconChart }] : []),
   ...(FEATURES.codexResetMonitor ? [{ to: "/codex-reset", labelKey: "nav.codex" as const, label: "Tibo重置监控", icon: IconHistory }] : []),
+  { to: "/developer", labelKey: "nav.developer" as const, label: "开放平台 / API", icon: IconPlug },
   { to: "/agent", labelKey: "nav.agent", label: "Agent 接入", icon: IconPlug },
   { to: "/sponsor", labelKey: "nav.sponsor", label: "商业合作", icon: IconBolt },
+  { to: "/about", labelKey: "nav.about", label: "关于", icon: IconHeart },
 ];
 
 /** Secondary places in the site footer. The top bar already carries the daily reading list. */
 export const FOOTER_PLACES: Array<{ to: string; labelKey: MessageKey }> = [
+  { to: "/deep-dives", labelKey: "nav.deepDives" },
   { to: "/sources", labelKey: "nav.sources" },
   { to: "/daily", labelKey: "footer.daily" },
-  { to: "/library", labelKey: "footer.library" },
   { to: "/reports", labelKey: "footer.reports" },
   { to: "/developer", labelKey: "nav.developer" },
+  { to: "/about", labelKey: "nav.about" },
 ];
 
 /** Legal links. The disclaimer is section 5 of the terms page, rendered as #s5. */
@@ -124,5 +124,6 @@ export function tabIsActive(item: NavItem, pathname: string): boolean {
   if (item.end) return path === item.to;
   if (item.to === "/more") return MORE_PATHS.some((p) => path === p || path.startsWith(`${p}/`));
   if (item.to === "/daily") return /^\/(daily|weekly|monthly)(\/|$)/.test(path);
+  if (item.to === "/deep-dives") return /^\/(deep-dives|products|library|interviews|watch)(\/|$)/.test(path);
   return path === item.to || path.startsWith(`${item.to}/`);
 }

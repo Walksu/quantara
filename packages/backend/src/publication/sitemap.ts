@@ -41,6 +41,10 @@ async function build(): Promise<string> {
     { loc: "/", lastmod: now, changefreq: "hourly", priority: 1 },
     { loc: "/watch", lastmod: now, changefreq: "hourly", priority: 0.9 },
     { loc: "/interviews", lastmod: now, changefreq: "daily", priority: 0.8 },
+    { loc: "/frontier", lastmod: now, changefreq: "daily", priority: 0.9 },
+    { loc: "/frontier/collections/harness-engineering", changefreq: "daily", priority: 0.85 },
+    { loc: "/frontier/collections/self-improving-agents", changefreq: "daily", priority: 0.85 },
+    { loc: "/frontier/collections/hacker-papers", changefreq: "daily", priority: 0.85 },
     { loc: "/all", lastmod: now, changefreq: "hourly", priority: 0.9 },
     { loc: "/daily", lastmod: latestDaily?.t, changefreq: "daily", priority: 0.9 },
     { loc: "/hot", lastmod: now, changefreq: "hourly", priority: 0.9 },
@@ -94,6 +98,21 @@ async function build(): Promise<string> {
       LIMIT 2000`;
     for (const it of interviews) {
       entries.push({ loc: `/interviews/${it.id}`, lastmod: it.t, changefreq: "weekly", priority: 0.7 });
+    }
+  } catch {
+    // Non-blocking fallback
+  }
+
+  // Frontier AI Research daily curated papers
+  try {
+    const papers = await sql<{ slug: string; t: Date }[]>`
+      SELECT slug, COALESCE(updated_at, published_at, created_at) AS t
+      FROM frontier_papers
+      WHERE status = 'published'
+      ORDER BY issue_date DESC, featured DESC
+      LIMIT 5000`;
+    for (const p of papers) {
+      entries.push({ loc: `/frontier/${p.slug}`, lastmod: p.t, changefreq: "weekly", priority: 0.8 });
     }
   } catch {
     // Non-blocking fallback

@@ -20,6 +20,15 @@ import { loadSiteStats } from "@aihot/backend/site/stats";
 import { loadFrontierStats } from "@aihot/backend/site/frontier-stats";
 import { answerFrontierPaperQuestion, loadFrontierFeed, loadFrontierPaperDetail } from "@aihot/backend/frontier/read";
 import { frontierPagesDir } from "@aihot/backend/frontier/arxiv-text";
+import {
+  consumeFrontierQuota,
+  formatFrontierPaperMarkdown,
+  peekFrontierQuota,
+} from "@aihot/backend/frontier/quota";
+import { config } from "@aihot/backend/config";
+import { parseCookies } from "@aihot/backend/admin/auth";
+import { MEMBER_COOKIE, getMemberByToken } from "@aihot/backend/members/index";
+import type { FrontierQuotaStatus } from "@aihot/contracts/pro";
 import { checkSlidingRateLimit } from "@aihot/backend/security/rate-limiter";
 import { itemAvailability } from "@aihot/backend/publication/availability";
 import { listTopicSummaries, loadTopicPage } from "@aihot/backend/publication/topics";
@@ -36,7 +45,7 @@ import { listReports, loadReport, reportNavigation, loadReportNavigation, loadRe
 import { loadSiteCodexResetPage, loadSiteCodexResetDay } from "@aihot/backend/publication/monitor";
 import { codexResetVersion } from "@aihot/backend/monitor/read";
 import { cached } from "@aihot/backend/lib/cache";
-import { looseQuery, sendJsonWithEtag, sendProblem } from "../http/respond.ts";
+import { looseQuery, requestIdOf, sendJsonWithEtag, sendProblem } from "../http/respond.ts";
 
 type Handler = (req: FastifyRequest, reply: FastifyReply) => Promise<unknown>;
 
@@ -119,6 +128,45 @@ function extractLocale(req: FastifyRequest, q?: Record<string, string | undefine
   const header = (req.headers["x-aihot-locale"] || req.headers["x-locale"]) as string | undefined;
   if (header?.toLowerCase().startsWith("en")) return "en";
   return "zh";
+}
+
+async function resolveSiteMember(req: FastifyRequest) {
+  const headerToken = req.headers["x-member-token"];
+  const cookies = parseCookies(req.headers.cookie);
+  const token = typeof headerToken === "string" && headerToken.trim() ? headerToken.trim() : cookies[MEMBER_COOKIE];
+  if (!token) return null;
+  return getMemberByToken(token).catch(() => null);
+}
+
+function clientIpOf(req: FastifyRequest): string {
+  const forwarded = req.headers["x-forwarded-for"];
+  if (typeof forwarded === "string" && forwarded.trim()) {
+    return forwarded.split(",")[0]!.trim();
+  }
+  return req.ip || "unknown";
+}
+
+function sendProRequired(
+  req: FastifyRequest,
+  reply: FastifyReply,
+  detail: string,
+  quota: FrontierQuotaStatus,
+) {
+  const requestId = requestIdOf(req);
+  return reply
+    .code(403)
+    .header("Content-Type", "application/problem+json; charset=utf-8")
+    .header("X-Request-Id", requestId)
+    .header("Cache-Control", "no-store")
+    .send({
+      type: "/problems/pro-required",
+      title: "Forbidden",
+      status: 403,
+      code: "pro_required",
+      detail,
+      quota,
+      requestId,
+    });
 }
 
 export function registerSite(app: FastifyInstance) {
@@ -326,9 +374,72 @@ export function registerSite(app: FastifyInstance) {
     const question = String(b.question ?? "").trim().slice(0, 1000);
     if (!question) throw new BadRequest("question is required");
     const locale = b.locale === "en" ? "en" : "zh";
+    const member = await resolveSiteMember(req);
+    const ip = clientIpOf(req);
+    const check = peekFrontierQuota({ action: "ask", member, ip });
+    if (!check.allowed) {
+      return sendProRequired(
+        req,
+        reply,
+        locale === "en"
+          ? "Free weekly paper Q&A trial limit (3/week) reached. Upgrade to Personal PRO for unlimited AI paper Q&A."
+          : "本周免费论文 AI 提问试用次数（3 次/周）已用完，升级 PRO 个人版即可无限次提问。",
+        check.quota,
+      );
+    }
     const ans = await answerFrontierPaperQuestion(slug, question, locale);
     if (!ans) return sendProblem(req, reply, { status: 404, code: "not_found", detail: "frontier paper not found" });
-    return reply.header("Cache-Control", "no-store").send(ans);
+    const consumed = consumeFrontierQuota({ action: "ask", member, ip });
+    if (!consumed.allowed) {
+      return sendProRequired(
+        req,
+        reply,
+        locale === "en"
+          ? "Free weekly paper Q&A trial limit (3/week) reached. Upgrade to Personal PRO for unlimited AI paper Q&A."
+          : "本周免费论文 AI 提问试用次数（3 次/周）已用完，升级 PRO 个人版即可无限次提问。",
+        consumed.quota,
+      );
+    }
+    return reply.header("Cache-Control", "no-store").send({ answer: ans.answer, quota: consumed.quota });
+  }));
+
+  app.get("/api/site/frontier/papers/:slug/export", siteHandler(async (req, reply) => {
+    const slug = (req.params as { slug: string }).slug;
+    if (!/^[a-zA-Z0-9_-]{1,120}$/.test(slug)) {
+      return sendProblem(req, reply, { status: 404, code: "not_found", detail: "frontier paper not found" });
+    }
+    const q = looseQuery(req);
+    const locale = extractLocale(req, q);
+    const member = await resolveSiteMember(req);
+    const ip = clientIpOf(req);
+    const check = peekFrontierQuota({ action: "export", member, ip });
+    if (!check.allowed) {
+      return sendProRequired(
+        req,
+        reply,
+        locale === "en"
+          ? "Free weekly Markdown export trial limit (3/week) reached. Upgrade to Personal PRO for unlimited Obsidian/Notion exports."
+          : "本周免费 Markdown / Obsidian 导出试用次数（3 次/周）已用完，升级 PRO 个人版即可无限次一键导出。",
+        check.quota,
+      );
+    }
+    const detail = await loadFrontierPaperDetail(slug);
+    if (!detail) {
+      return sendProblem(req, reply, { status: 404, code: "not_found", detail: "frontier paper not found" });
+    }
+    const { markdown, filename } = formatFrontierPaperMarkdown(detail.paper, { locale, siteUrl: config.siteUrl });
+    const consumed = consumeFrontierQuota({ action: "export", member, ip });
+    if (!consumed.allowed) {
+      return sendProRequired(
+        req,
+        reply,
+        locale === "en"
+          ? "Free weekly Markdown export trial limit (3/week) reached. Upgrade to Personal PRO for unlimited Obsidian/Notion exports."
+          : "本周免费 Markdown / Obsidian 导出试用次数（3 次/周）已用完，升级 PRO 个人版即可无限次一键导出。",
+        consumed.quota,
+      );
+    }
+    return reply.header("Cache-Control", "no-store").send({ markdown, filename, quota: consumed.quota });
   }));
 
   app.get("/api/site/changelog", siteHandler(async (req, reply) => {
