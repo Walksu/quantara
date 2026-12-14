@@ -95,8 +95,8 @@ export const SCHEDULES: Scheduled[] = [
   { name: "github.trending-sweep", cron: "0 */2 * * *", missed: "once", run: () => refreshTrendingRepos() },
   // Team Edition: 4-Hour All Updates Feishu Digest push (00:00, 04:00, 08:00, 12:00, 16:00, 20:00 Asia/Shanghai)
   { name: "team.feishu-4h-digest", cron: "0 0,4,8,12,16,20 * * *", missed: "once", run: () => runTeamFeishu4HourDigest() },
-  // Frontier Research 4-Layer Pre-Screening Funnel: Daily run at 07:30 Asia/Shanghai (L1 -> L2 -> L3)
-  { name: "frontier.daily-funnel", cron: "30 7 * * *", missed: "once", run: () => runFrontierPipeline() },
+  // Frontier Research 4-Layer Pre-Screening Funnel: Daily run at 09:30 Asia/Shanghai (after 08:00-09:00 CST arXiv & HF announcements)
+  { name: "frontier.daily-funnel", cron: "30 9 * * *", missed: "once", run: () => runFrontierPipeline() },
   // Dedicated Frontier X Radar (155 scholars across 12 DAIR.AI topic groups -> frontier_candidates only, every 3h)
   { name: "frontier.x-radar", cron: "15 */3 * * *", missed: "skip", run: () => runFrontierXRadarJob() },
   { name: "ops.retention", cron: "30 3 * * *", missed: "once", run: () => dailyRetention() },

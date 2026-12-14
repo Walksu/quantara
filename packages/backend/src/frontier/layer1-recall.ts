@@ -158,7 +158,7 @@ async function recallAlphaXiv(): Promise<RecalledSignal[]> {
   const out: RecalledSignal[] = [];
   const seen = new Set<string>();
   const endpoints = [
-    "https://api.alphaxiv.org/papers/v3/feed?sort=Hot&interval=3%20Days&pageSize=30",
+    "https://api.alphaxiv.org/papers/v3/feed?sort=Hot&interval=3%20Days&pageNum=0&pageSize=30",
     "https://www.alphaxiv.org/?sort=Hot",
   ];
   for (const url of endpoints) {
@@ -171,16 +171,31 @@ async function recallAlphaXiv(): Promise<RecalledSignal[]> {
         const rows = Array.isArray(parsed) ? parsed : (parsed.papers ?? parsed.data ?? parsed.items ?? []);
         if (Array.isArray(rows)) {
           for (const r of rows) {
-            const rawId = String(r.universal_paper_id ?? r.arxiv_id ?? r.id ?? "");
+            const rawId = String(r.universal_paper_id ?? r.canonical_id ?? r.arxiv_id ?? r.id ?? "");
             const m = /(\d{4}\.\d{4,5})/.exec(rawId);
             if (!m || seen.has(m[1]!)) continue;
             seen.add(m[1]!);
+            const githubUrl = typeof r.github_url === "string" && r.github_url.startsWith("http")
+              ? r.github_url
+              : null;
+            const pubStr = r.first_publication_date ?? r.publication_date;
+            const pubMs = pubStr ? Date.parse(String(pubStr)) : NaN;
+            const authors = Array.isArray(r.full_authors)
+              ? r.full_authors.map((a: any) => (typeof a === "string" ? a : a?.name)).filter(Boolean).slice(0, 10).join(", ")
+              : Array.isArray(r.authors)
+                ? r.authors.map((a: any) => (typeof a === "string" ? a : a?.name)).filter(Boolean).slice(0, 10).join(", ")
+                : undefined;
             out.push({
               arxivId: m[1]!,
               title: typeof r.title === "string" ? collapseWhitespace(r.title) : undefined,
               abstract: typeof r.abstract === "string" ? collapseWhitespace(r.abstract) : undefined,
+              authors: authors || undefined,
+              publishedAt: Number.isFinite(pubMs) ? new Date(pubMs) : null,
+              githubUrl,
+              hasCode: Boolean(githubUrl),
+              githubStars: Number(r.github_stars ?? 0) || 0,
               sourceTag: "alphaxiv",
-              alphaxivScore: Number(r.vote_count ?? r.votes ?? r.score ?? r.metrics?.visits_count?.all ?? 1) || 1,
+              alphaxivScore: Number(r.metrics?.total_votes ?? r.vote_count ?? r.votes ?? r.score ?? r.metrics?.visits_count?.all ?? 1) || 1,
             });
           }
           if (out.length > 0) return out;
@@ -835,6 +850,12 @@ async function mergeAndUpsertSignals(issueDate: string, allSignals: RecalledSign
         ${sql.json({ venueHint: c.venueHint } as never)}
       )
       ON CONFLICT (arxiv_id) DO UPDATE SET
+        issue_date = CASE
+          WHEN frontier_candidates.review_status = 'pending'
+           AND frontier_candidates.issue_date < EXCLUDED.issue_date
+          THEN EXCLUDED.issue_date
+          ELSE frontier_candidates.issue_date
+        END,
         title = COALESCE(NULLIF(EXCLUDED.title, ''), frontier_candidates.title),
         authors = COALESCE(EXCLUDED.authors, frontier_candidates.authors),
         affiliations = COALESCE(EXCLUDED.affiliations, frontier_candidates.affiliations),
