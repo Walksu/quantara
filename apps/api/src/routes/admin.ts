@@ -20,7 +20,7 @@ import { sendProblem } from "../http/respond.ts";
 import { adminHandler } from "./admin-auth.ts";
 import { registerLibraryAdmin } from "./library.ts";
 import { getAdminFrontierOverview, runFrontierPipeline, upsertScholarWatchlist } from "@aihot/backend/frontier/pipeline";
-import { approveCandidate, batchApproveCandidates, rejectCandidate, rescueAndDraftCandidate, setHeadlinePaper } from "@aihot/backend/frontier/layer4-review";
+import { enqueueFrontierReviewJob, getFrontierQueueStatus } from "@aihot/backend/jobs/frontier";
 import {
   executeRadarScoutRun,
   approveRadarInvestigation,
@@ -358,6 +358,11 @@ export function registerAdmin(app: FastifyInstance) {
     return getAdminFrontierOverview({ issueDate: f.issueDate, stage: f.stage });
   }));
 
+  app.get("/api/admin/frontier/queue-status", adminHandler(async (req) => {
+    const sinceId = Number(q(req).sinceId ?? 0);
+    return getFrontierQueueStatus({ sinceId });
+  }));
+
   app.post("/api/admin/frontier/run", adminHandler(async (req) => {
     const b = body<{ issueDate?: string; topLimit?: number; skipLlm?: boolean }>(req);
     return runFrontierPipeline({ issueDate: b.issueDate, topLimit: b.topLimit, skipLlm: b.skipLlm });
@@ -366,7 +371,14 @@ export function registerAdmin(app: FastifyInstance) {
   app.post("/api/admin/frontier/candidates/:id/approve", adminHandler(async (req, reply, admin) => {
     const id = Number(param(req, "id"));
     const b = body<{ tags?: string[]; note?: string; topicId?: string; readingListIds?: string[]; featured?: boolean }>(req);
-    return orNotFound(req, reply, await approveCandidate(id, { ...b, actor: actorOf(admin) }));
+    const queued = await enqueueFrontierReviewJob({
+      candidateId: id,
+      action: "approve",
+      actor: actorOf(admin),
+      payload: b,
+    });
+    if (!queued) return orNotFound(req, reply, queued);
+    return reply.code(202).send(queued);
   }));
 
   app.post("/api/admin/frontier/batch-approve", adminHandler(async (req, reply, admin) => {
@@ -376,23 +388,60 @@ export function registerAdmin(app: FastifyInstance) {
     if (!Array.isArray(b.items) || b.items.length === 0) {
       return sendProblem(req, reply, { status: 400, code: "bad_request", detail: "No candidates provided for batch approval." });
     }
-    return batchApproveCandidates({ items: b.items, actor: actorOf(admin) });
+    const queued = await enqueueFrontierReviewJob({
+      action: "batch_approve",
+      actor: actorOf(admin),
+      payload: { items: b.items },
+    });
+    return reply.code(202).send({ ...queued, count: b.items.length });
   }));
 
   app.post("/api/admin/frontier/candidates/:id/reject", adminHandler(async (req, reply, admin) => {
     const id = Number(param(req, "id"));
     const b = body<{ tags?: string[]; note?: string }>(req);
-    return orNotFound(req, reply, await rejectCandidate(id, { ...b, actor: actorOf(admin) }));
+    const queued = await enqueueFrontierReviewJob({
+      candidateId: id,
+      action: "reject",
+      actor: actorOf(admin),
+      payload: b,
+    });
+    if (!queued) return orNotFound(req, reply, queued);
+    return reply.code(202).send(queued);
   }));
 
-  app.post("/api/admin/frontier/candidates/:id/feature", adminHandler(async (req, reply) => {
+  app.post("/api/admin/frontier/candidates/:id/feature", adminHandler(async (req, reply, admin) => {
     const id = Number(param(req, "id"));
-    return orNotFound(req, reply, await setHeadlinePaper(id));
+    const queued = await enqueueFrontierReviewJob({
+      candidateId: id,
+      action: "feature",
+      actor: actorOf(admin),
+    });
+    if (!queued) return orNotFound(req, reply, queued);
+    return reply.code(202).send(queued);
   }));
 
-  app.post("/api/admin/frontier/candidates/:id/rescue", adminHandler(async (req, reply) => {
+  app.post("/api/admin/frontier/candidates/:id/rescue", adminHandler(async (req, reply, admin) => {
     const id = Number(param(req, "id"));
-    return orNotFound(req, reply, await rescueAndDraftCandidate(id));
+    const queued = await enqueueFrontierReviewJob({
+      candidateId: id,
+      action: "rescue",
+      actor: actorOf(admin),
+    });
+    if (!queued) return orNotFound(req, reply, queued);
+    return reply.code(202).send(queued);
+  }));
+
+  app.patch("/api/admin/frontier/candidates/:id/labels", adminHandler(async (req, reply, admin) => {
+    const id = Number(param(req, "id"));
+    const b = body<{ topicId?: string; readingListIds?: string[]; tags?: string[]; note?: string }>(req);
+    const queued = await enqueueFrontierReviewJob({
+      candidateId: id,
+      action: "labels",
+      actor: actorOf(admin),
+      payload: b,
+    });
+    if (!queued) return orNotFound(req, reply, queued);
+    return reply.code(202).send(queued);
   }));
 
   app.post("/api/admin/frontier/scholars", adminHandler(async (req) => {

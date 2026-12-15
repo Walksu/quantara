@@ -31,6 +31,7 @@ import {
 } from "../packages/backend/src/frontier/taxonomy.ts";
 import { isUsefulAffiliation } from "../packages/backend/src/frontier/arxiv-text.ts";
 import { escapeInvalidBackslashesInStrings } from "../packages/backend/src/providers/llm.ts";
+import { QUEUE_OPTIONS, QUEUES } from "../packages/backend/src/jobs/queue.ts";
 
 test("extractArxivIdsFromText extracts canonical YYMM.NNNNN across arxiv, hf, alphaxiv", () => {
   const hay = `
@@ -657,4 +658,11 @@ test("preliminary routing redirects distillation/LoRA to training and memory ben
   assert.equal(normalizeTopicId("world modeling"), "world-models");
   assert.equal(normalizeTopicId("Reinforcement Learning"), "reinforcement-learning");
   assert.equal(DEFAULT_STAGE2_TOP_LIMIT, FRONTIER_TOPICS.length * 8);
+});
+
+test("frontier review and rescue queues enforce fail-fast retryLimit=0 options", () => {
+  assert.equal(QUEUES.frontierReview, "frontier.review");
+  assert.equal(QUEUES.frontierRescue, "frontier.rescue");
+  assert.equal(QUEUE_OPTIONS[QUEUES.frontierReview]?.retryLimit, 0);
+  assert.equal(QUEUE_OPTIONS[QUEUES.frontierRescue]?.retryLimit, 0);
 });

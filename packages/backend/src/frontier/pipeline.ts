@@ -7,6 +7,7 @@ import { generateStructuredDraftForCandidate } from "./write.ts";
 import { verifyCandidateFactuality } from "./verify.ts";
 import { ensureScholarWatchlist } from "./taxonomy.ts";
 import { mapWithConcurrency } from "./concurrency.ts";
+import { getFrontierQueueStatus } from "../jobs/frontier.ts";
 
 export interface FrontierPipelineResult {
   issueDate: string;
@@ -222,7 +223,7 @@ export async function getAdminFrontierOverview(opts: { issueDate?: string; stage
     `;
   }
 
-  const [[counts], [calibration], scholars] = await Promise.all([
+  const [[counts], [calibration], scholars, queueStatus] = await Promise.all([
     sql<{
       total_l1: number;
       top20_l2: number;
@@ -255,6 +256,11 @@ export async function getAdminFrontierOverview(opts: { issueDate?: string; stage
       FROM frontier_scholar_watchlist
       ORDER BY enabled DESC, weight DESC, handle ASC
     `,
+    getFrontierQueueStatus().catch(() => ({
+      active: [],
+      recent: [],
+      summary: { queuedCount: 0, runningCount: 0, activeCount: 0 },
+    })),
   ]);
 
   return {
@@ -265,6 +271,7 @@ export async function getAdminFrontierOverview(opts: { issueDate?: string; stage
     issues,
     candidates,
     scholars,
+    queueStatus,
   };
 }
 

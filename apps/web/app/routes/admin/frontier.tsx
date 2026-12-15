@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SITE } from "@aihot/industry/site";
-import { Link, useLoaderData, useSearchParams } from "react-router";
+import { Link, useLoaderData, useRevalidator, useSearchParams } from "react-router";
 import { adminGet } from "../../lib/admin.server";
-import { useAdminAction } from "../../features/admin/action";
+import { AdminError, useAdminMe } from "../../features/admin/action";
+import { toast } from "../../features/admin/toast";
 import { AdminPage, Badge, Card, Stat } from "../../features/admin/ui";
 import { DEFAULT_READING_LISTS, DEFAULT_TOPICS } from "../../features/frontier/types";
 
@@ -107,7 +108,34 @@ interface OverviewData {
     reading_list_hint?: string | null;
     enabled: boolean;
   }>;
+  queueStatus?: FrontierQueueStatus;
 }
+
+interface FrontierReviewJobItem {
+  id: number;
+  candidateId: number | null;
+  issueDate: string | null;
+  action: "approve" | "batch_approve" | "reject" | "feature" | "rescue" | "labels";
+  status: "queued" | "running" | "completed" | "failed";
+  error: string | null;
+  batchCandidateIds: number[];
+}
+
+interface FrontierQueueStatus {
+  active: FrontierReviewJobItem[];
+  recent: FrontierReviewJobItem[];
+  summary: {
+    queuedCount: number;
+    runningCount: number;
+    activeCount: number;
+  };
+}
+
+const EMPTY_QUEUE: FrontierQueueStatus = {
+  active: [],
+  recent: [],
+  summary: { queuedCount: 0, runningCount: 0, activeCount: 0 },
+};
 
 const REJECT_TAGS = ["太水/增量微弱", "Pure Prompt套壳", "评测玩具集", "缺少强基线", "偏垂直CV", "过度包装"];
 const PASS_TAGS = ["机制硬核", "强基线消融", "Agent突破", "开源扎实"];
@@ -135,15 +163,225 @@ export const meta = () => [{ title: `前沿论文 v2.0 终审台 · ${SITE.nameZ
 export default function AdminFrontierPage() {
   const { data } = useLoaderData<typeof loader>();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { run, pending } = useAdminAction();
+  const me = useAdminMe();
+  const revalidator = useRevalidator();
 
   const [tab, setTab] = useState<string>(searchParams.get("stage") || "fast_track");
   const [selectedTopic, setSelectedTopic] = useState<string>("all");
   const [publishedIds, setPublishedIds] = useState<Set<number>>(() => new Set());
+  const [rejectedMap, setRejectedMap] = useState<Record<number, { tags: string[]; note: string | null }>>({});
+  const [featuredByDate, setFeaturedByDate] = useState<Record<string, number>>({});
+  const [optimisticRescuingIds, setOptimisticRescuingIds] = useState<Set<number>>(() => new Set());
   const [draftEdits, setDraftEdits] = useState<Record<number, { topicId: string; lists: string[]; tags: string[]; note: string }>>({});
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [rejectPopoverId, setRejectPopoverId] = useState<number | null>(null);
   const [newScholar, setNewScholar] = useState({ handle: "", displayName: "", affiliation: "" });
+  const [runningFunnel, setRunningFunnel] = useState(false);
+  const [addingScholar, setAddingScholar] = useState(false);
+
+  const [queueStatus, setQueueStatus] = useState<FrontierQueueStatus>(() => data.queueStatus ?? EMPTY_QUEUE);
+  const trackedJobsRef = useRef<Map<number, { action: string; candidateId: number | null; batchIds: number[] }>>(new Map());
+  const sinceIdRef = useRef<number>(0);
+
+  const sendCommand = useCallback(
+    async <T = unknown>(method: "POST" | "PATCH", path: string, body?: unknown): Promise<T | null> => {
+      try {
+        const headers: Record<string, string> = { "x-csrf-token": me.csrf };
+        if (body !== undefined) headers["content-type"] = "application/json";
+        const res = await fetch(path, {
+          method,
+          credentials: "same-origin",
+          headers,
+          body: body === undefined ? undefined : JSON.stringify(body),
+        });
+        if (res.status === 401) {
+          window.location.href = `/api/auth/login?return=${encodeURIComponent(window.location.pathname)}`;
+          return null;
+        }
+        const text = await res.text();
+        const json = text ? JSON.parse(text) : null;
+        if (!res.ok) throw new AdminError(res.status, json?.detail ?? `请求失败（${res.status}）`);
+        return (json ?? {}) as T;
+      } catch (error) {
+        const message = error instanceof AdminError ? error.message : "网络错误，请稍后再试";
+        toast(message, "error");
+        return null;
+      }
+    },
+    [me.csrf],
+  );
+
+  // Sync queue snapshot on loader refresh
+  useEffect(() => {
+    if (data.queueStatus) {
+      setQueueStatus(data.queueStatus);
+    }
+  }, [data.queueStatus]);
+
+  // Prune optimistic overrides once server loader data reflects the committed state
+  useEffect(() => {
+    setPublishedIds((prev) => {
+      if (prev.size === 0) return prev;
+      let changed = false;
+      const next = new Set(prev);
+      for (const c of data.candidates) {
+        if (c.review_status === "approved" && next.has(c.id)) {
+          next.delete(c.id);
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+    setRejectedMap((prev) => {
+      const keys = Object.keys(prev);
+      if (keys.length === 0) return prev;
+      let changed = false;
+      const next = { ...prev };
+      for (const c of data.candidates) {
+        if (c.review_status === "rejected" && next[c.id]) {
+          delete next[c.id];
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [data.candidates]);
+
+  const rescuingCandidateIds = useMemo(() => {
+    const ids = new Set<number>(optimisticRescuingIds);
+    for (const j of queueStatus.active) {
+      if (j.action === "rescue" && j.candidateId != null) {
+        ids.add(j.candidateId);
+      }
+    }
+    return ids;
+  }, [optimisticRescuingIds, queueStatus.active]);
+
+  // Background queue polling ONLY while jobs are queued/running; silently revalidates when work completes.
+  useEffect(() => {
+    if (queueStatus.summary.activeCount === 0 && trackedJobsRef.current.size === 0) return;
+
+    let stopped = false;
+    const poll = async () => {
+      try {
+        const res = await fetch(`/api/admin/frontier/queue-status?sinceId=${sinceIdRef.current}`, {
+          credentials: "same-origin",
+        });
+        if (!res.ok || stopped) return;
+        const nextStatus = (await res.json()) as FrontierQueueStatus;
+        if (stopped) return;
+        setQueueStatus(nextStatus);
+
+        const activeIds = new Set(nextStatus.active.map((j) => j.id));
+        const recentById = new Map(nextStatus.recent.map((j) => [j.id, j]));
+        let shouldRevalidate = false;
+
+        // Clear local rescue marker once no active rescue job remains for it
+        const activeRescueIds = new Set(
+          nextStatus.active.filter((j) => j.action === "rescue" && j.candidateId != null).map((j) => j.candidateId!),
+        );
+        setOptimisticRescuingIds((prev) => {
+          if (prev.size === 0) return prev;
+          let changed = false;
+          const next = new Set<number>();
+          for (const id of prev) {
+            if (activeRescueIds.has(id)) next.add(id);
+            else changed = true;
+          }
+          return changed ? next : prev;
+        });
+
+        for (const [jobId, meta] of trackedJobsRef.current.entries()) {
+          if (activeIds.has(jobId)) continue;
+          const done = recentById.get(jobId);
+          if (!done) continue;
+          trackedJobsRef.current.delete(jobId);
+
+          if (done.status === "failed") {
+            toast(`后台队列任务失败（${meta.action}）：${done.error ?? "请稍后重试"}`, "error");
+            if (meta.action === "approve" && meta.candidateId != null) {
+              setPublishedIds((prev) => {
+                const next = new Set(prev);
+                next.delete(meta.candidateId!);
+                return next;
+              });
+            } else if (meta.action === "batch_approve" && meta.batchIds.length > 0) {
+              setPublishedIds((prev) => {
+                const next = new Set(prev);
+                for (const id of meta.batchIds) next.delete(id);
+                return next;
+              });
+            } else if (meta.action === "reject" && meta.candidateId != null) {
+              setRejectedMap((prev) => {
+                const next = { ...prev };
+                delete next[meta.candidateId!];
+                return next;
+              });
+            }
+          } else {
+            if (meta.action === "rescue") {
+              toast("后台精读与事实验证已完成", "ok");
+              shouldRevalidate = true;
+            }
+          }
+        }
+
+        if (nextStatus.summary.activeCount === 0 && trackedJobsRef.current.size === 0) {
+          shouldRevalidate = true;
+        }
+        if (shouldRevalidate && revalidator.state === "idle") {
+          revalidator.revalidate();
+        }
+      } catch {
+        // Ignore transient poll errors; next tick retries
+      }
+    };
+
+    const timer = setInterval(poll, 2000);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  }, [queueStatus.summary.activeCount, revalidator]);
+
+  const trackQueuedJob = useCallback(
+    (
+      res: { jobId?: number; action?: string; candidateId?: number | null } | null,
+      fallbackAction: FrontierReviewJobItem["action"],
+      candidateId: number | null,
+      batchIds: number[] = [],
+    ) => {
+      if (!res?.jobId) return;
+      const jobId = Number(res.jobId);
+      if (sinceIdRef.current === 0 || jobId < sinceIdRef.current) {
+        sinceIdRef.current = jobId;
+      }
+      trackedJobsRef.current.set(jobId, { action: res.action ?? fallbackAction, candidateId, batchIds });
+      setQueueStatus((prev) => {
+        if (prev.active.some((j) => j.id === jobId)) return prev;
+        const item: FrontierReviewJobItem = {
+          id: jobId,
+          candidateId,
+          issueDate: data.activeDate,
+          action: (res.action as FrontierReviewJobItem["action"]) ?? fallbackAction,
+          status: "queued",
+          error: null,
+          batchCandidateIds: batchIds,
+        };
+        const active = [...prev.active, item];
+        return {
+          ...prev,
+          active,
+          summary: {
+            queuedCount: active.filter((j) => j.status === "queued").length,
+            runningCount: active.filter((j) => j.status === "running").length,
+            activeCount: active.length,
+          },
+        };
+      });
+    },
+    [data.activeDate],
+  );
 
   const switchStage = (nextStage: string) => {
     setTab(nextStage);
@@ -170,7 +408,23 @@ export default function AdminFrontierPage() {
 
   const patchEdit = (id: number, c: CandidateRow, patch: Partial<{ topicId: string; lists: string[]; tags: string[]; note: string }>) => {
     const cur = getEdit(c);
-    setDraftEdits((prev) => ({ ...prev, [id]: { ...cur, ...patch } }));
+    const next = { ...cur, ...patch };
+    setDraftEdits((prev) => ({ ...prev, [id]: next }));
+    return next;
+  };
+
+  const persistLabels = async (c: CandidateRow, next: { topicId: string; lists: string[] }) => {
+    const out = await sendCommand<{ jobId?: number; action?: string; candidateId?: number | null }>(
+      "PATCH",
+      `/api/admin/frontier/candidates/${c.id}/labels`,
+      { topicId: next.topicId, readingListIds: next.lists },
+    );
+    trackQueuedJob(out, "labels", c.id);
+  };
+
+  const handleTopicChange = (c: CandidateRow, nextTopicId: string) => {
+    const next = patchEdit(c.id, c, { topicId: nextTopicId });
+    void persistLabels(c, next);
   };
 
   const toggleTag = (c: CandidateRow, tag: string) => {
@@ -182,21 +436,34 @@ export default function AdminFrontierPage() {
   const toggleList = (c: CandidateRow, listId: string) => {
     const cur = getEdit(c);
     const exists = cur.lists.includes(listId);
-    patchEdit(c.id, c, { lists: exists ? cur.lists.filter((l) => l !== listId) : [...cur.lists, listId] });
+    const next = patchEdit(c.id, c, { lists: exists ? cur.lists.filter((l) => l !== listId) : [...cur.lists, listId] });
+    void persistLabels(c, next);
   };
 
   const handleRunFunnel = async () => {
-    await run(
-      "POST",
-      "/api/admin/frontier/run",
-      { issueDate: data.activeDate, topLimit: DEFAULT_TOPICS.length * 8 },
-      { success: `已完成 ${data.activeDate} v2.0 全部 5 阶段抓取、Checklist 核验与精读生成！`, label: "frontier-run" },
-    );
+    if (runningFunnel) return;
+    setRunningFunnel(true);
+    try {
+      const out = await sendCommand("POST", "/api/admin/frontier/run", {
+        issueDate: data.activeDate,
+        topLimit: DEFAULT_TOPICS.length * 8,
+      });
+      if (out) {
+        toast(`已完成 ${data.activeDate} v2.0 全部 5 阶段抓取、Checklist 核验与精读生成！`, "ok");
+        revalidator.revalidate();
+      }
+    } finally {
+      setRunningFunnel(false);
+    }
   };
 
   const handleApprove = async (c: CandidateRow, featured = false) => {
     const edit = getEdit(c);
-    const out = await run<{ ok?: boolean }>(
+    setPublishedIds((prev) => new Set(prev).add(c.id));
+    if (featured) {
+      setFeaturedByDate((prev) => ({ ...prev, [c.issue_date]: c.id }));
+    }
+    const out = await sendCommand<{ jobId?: number; action?: string; candidateId?: number | null }>(
       "POST",
       `/api/admin/frontier/candidates/${c.id}/approve`,
       {
@@ -206,10 +473,16 @@ export default function AdminFrontierPage() {
         note: edit.note,
         featured,
       },
-      { success: `已发布至前沿研究：${c.title}`, label: `approve-${c.id}` },
     );
     if (out) {
-      setPublishedIds((prev) => new Set(prev).add(c.id));
+      trackQueuedJob(out, "approve", c.id);
+      toast(featured ? `已加入头条发布队列：${c.title}` : `已加入发布队列：${c.title}`, "ok");
+    } else {
+      setPublishedIds((prev) => {
+        const next = new Set(prev);
+        next.delete(c.id);
+        return next;
+      });
     }
   };
 
@@ -227,6 +500,12 @@ export default function AdminFrontierPage() {
     ) {
       return;
     }
+    const targetIds = targets.map((t) => t.id);
+    setPublishedIds((prev) => {
+      const next = new Set(prev);
+      for (const id of targetIds) next.add(id);
+      return next;
+    });
     const items = targets.map((c) => {
       const edit = getEdit(c);
       return {
@@ -237,19 +516,18 @@ export default function AdminFrontierPage() {
         note: edit.note,
       };
     });
-    const out = await run<{ ok?: boolean; approvedCount?: number; approvedIds?: number[] }>(
+    const out = await sendCommand<{ jobId?: number; action?: string }>(
       "POST",
       "/api/admin/frontier/batch-approve",
       { items },
-      {
-        success: `已批量通过并发布「${topicLabel}」候选论文（已排除毙掉与已发布项）`,
-        label: "batch-approve",
-      },
     );
-    if (out?.approvedIds && out.approvedIds.length > 0) {
+    if (out) {
+      trackQueuedJob(out, "batch_approve", null, targetIds);
+      toast(`已将「${topicLabel}」${targets.length} 篇加入后台发布队列，可继续其他操作`, "ok");
+    } else {
       setPublishedIds((prev) => {
         const next = new Set(prev);
-        for (const id of out.approvedIds!) next.add(id);
+        for (const id of targetIds) next.delete(id);
         return next;
       });
     }
@@ -257,40 +535,75 @@ export default function AdminFrontierPage() {
 
   const handleReject = async (c: CandidateRow) => {
     const edit = getEdit(c);
-    await run(
+    const noteText = edit.note.trim() || null;
+    setRejectPopoverId(null);
+    setRejectedMap((prev) => ({ ...prev, [c.id]: { tags: edit.tags, note: noteText } }));
+    setPublishedIds((prev) => {
+      if (!prev.has(c.id)) return prev;
+      const next = new Set(prev);
+      next.delete(c.id);
+      return next;
+    });
+    const out = await sendCommand<{ jobId?: number; action?: string; candidateId?: number | null }>(
       "POST",
       `/api/admin/frontier/candidates/${c.id}/reject`,
       { tags: edit.tags, note: edit.note },
-      { success: "已毙掉并记录到校准反馈库。", label: `reject-${c.id}` },
     );
-    setRejectPopoverId(null);
+    if (out) {
+      trackQueuedJob(out, "reject", c.id);
+      toast("已毙掉并加入校准记录队列", "ok");
+    } else {
+      setRejectedMap((prev) => {
+        const next = { ...prev };
+        delete next[c.id];
+        return next;
+      });
+    }
   };
 
   const handleRescue = async (c: CandidateRow) => {
-    await run(
+    if (rescuingCandidateIds.has(c.id)) {
+      toast("该论文已在精读队列中，可继续操作其他论文", "info");
+      return;
+    }
+    setOptimisticRescuingIds((prev) => new Set(prev).add(c.id));
+    const out = await sendCommand<{ jobId?: number; action?: string; candidateId?: number | null }>(
       "POST",
       `/api/admin/frontier/candidates/${c.id}/rescue`,
       {},
-      { success: `已捞回并生成 DAIR 级精读简报与事实验证。`, label: `rescue-${c.id}` },
     );
+    if (out) {
+      trackQueuedJob(out, "rescue", c.id);
+      toast(`已加入后台精读队列：${c.title}`, "ok");
+    } else {
+      setOptimisticRescuingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(c.id);
+        return next;
+      });
+    }
   };
 
   const handleFeature = async (c: CandidateRow) => {
-    await run(
+    setFeaturedByDate((prev) => ({ ...prev, [c.issue_date]: c.id }));
+    const out = await sendCommand<{ jobId?: number; action?: string; candidateId?: number | null }>(
       "POST",
       `/api/admin/frontier/candidates/${c.id}/feature`,
       {},
-      { success: "已设为当日头条论文。", label: `feature-${c.id}` },
     );
+    if (out) {
+      trackQueuedJob(out, "feature", c.id);
+      toast("已加入设为今日头条队列", "ok");
+    }
   };
 
   const handleAddScholar = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newScholar.handle.trim()) return;
-    await run(
-      "POST",
-      "/api/admin/frontier/scholars",
-      {
+    if (!newScholar.handle.trim() || addingScholar) return;
+    setAddingScholar(true);
+    try {
+      const handleClean = newScholar.handle.replace(/^@/, "").trim();
+      const out = await sendCommand("POST", "/api/admin/frontier/scholars", {
         handle: newScholar.handle.trim(),
         displayName: newScholar.displayName.trim() || undefined,
         affiliation: newScholar.affiliation.trim() || undefined,
@@ -298,14 +611,25 @@ export default function AdminFrontierPage() {
         tier: "A",
         weight: 1.8,
         enabled: true,
-      },
-      { success: `已添加学者 @${newScholar.handle.replace(/^@/, "")}`, label: "add-scholar" },
-    );
-    setNewScholar({ handle: "", displayName: "", affiliation: "" });
+      });
+      if (out) {
+        toast(`已添加学者 @${handleClean}`, "ok");
+        setNewScholar({ handle: "", displayName: "", affiliation: "" });
+        revalidator.revalidate();
+      }
+    } finally {
+      setAddingScholar(false);
+    }
   };
 
   const actions = (
     <div className="flex flex-wrap items-center gap-2">
+      {queueStatus.summary.activeCount > 0 && (
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-accent/30 bg-accent/10 px-2.5 py-1 font-mono text-[11px] text-accent">
+          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />
+          后台队列：排队 {queueStatus.summary.queuedCount} · 执行中 {queueStatus.summary.runningCount}
+        </span>
+      )}
       {data.issues.length > 0 && (
         <select
           value={data.activeDate}
@@ -321,11 +645,11 @@ export default function AdminFrontierPage() {
       )}
       <button
         type="button"
-        disabled={pending === "frontier-run"}
+        disabled={runningFunnel}
         onClick={handleRunFunnel}
         className="cursor-pointer rounded-control bg-accent px-3.5 py-1.5 text-[13px] font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-50"
       >
-        {pending === "frontier-run" ? "正在执行 v2.0 流水线..." : "运行今日 v2.0 精选流水线"}
+        {runningFunnel ? "正在执行 v2.0 流水线..." : "运行今日 v2.0 精选流水线"}
       </button>
     </div>
   );
@@ -440,7 +764,7 @@ export default function AdminFrontierPage() {
             const showBatchPublish = tab !== "rejected" && tab !== "approved" && tab !== "scholars";
             const publishableCandidates = showBatchPublish
               ? filteredCandidates.filter((c) => {
-                  if (c.review_status === "rejected" || c.review_status === "approved" || publishedIds.has(c.id)) {
+                  if (c.review_status === "rejected" || rejectedMap[c.id] || c.review_status === "approved" || publishedIds.has(c.id)) {
                     return false;
                   }
                   if (tab === "all" && c.layer2_status !== "top_cut") return false;
@@ -498,13 +822,11 @@ export default function AdminFrontierPage() {
                   {showBatchPublish && (
                     <button
                       type="button"
-                      disabled={Boolean(pending) || publishableCandidates.length === 0}
+                      disabled={publishableCandidates.length === 0}
                       onClick={() => handleBatchApprove(publishableCandidates)}
                       className="ml-auto cursor-pointer rounded-md bg-ok px-3 py-1 text-[11.5px] font-medium text-white shadow-xs transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
                     >
-                      {pending === "batch-approve"
-                        ? "批量发布中..."
-                        : `一键全部通过发布 (${publishableCandidates.length})`}
+                      {`一键全部通过发布 (${publishableCandidates.length})`}
                     </button>
                   )}
                 </div>
@@ -512,8 +834,14 @@ export default function AdminFrontierPage() {
             const edit = getEdit(c);
             const isExpanded = expandedId === c.id;
             const isRejectOpen = rejectPopoverId === c.id;
-            const isPublished = c.review_status === "approved" || publishedIds.has(c.id);
-            const isRejected = c.review_status === "rejected";
+            const rejectedInfo = rejectedMap[c.id];
+            const isRejected = c.review_status === "rejected" || Boolean(rejectedInfo);
+            const isPublished = !isRejected && (c.review_status === "approved" || publishedIds.has(c.id));
+            const isRescuing = rescuingCandidateIds.has(c.id);
+            const overrideFeaturedId = featuredByDate[c.issue_date];
+            const isFeatured = overrideFeaturedId !== undefined ? overrideFeaturedId === c.id : Boolean(c.is_featured);
+            const displayRejectTags = rejectedInfo ? rejectedInfo.tags : (c.review_tags ?? []);
+            const displayRejectNote = rejectedInfo ? rejectedInfo.note : c.review_note;
 
             return (
               <Card key={c.id} className="overflow-hidden">
@@ -555,10 +883,10 @@ export default function AdminFrontierPage() {
                       {c.is_fast_track && <Badge tone="ok">S 级直通 · {c.fast_track_reason}</Badge>}
                       {!c.is_fast_track && c.tier_bucket === "shortlist" && <Badge tone="accent">A 级候选</Badge>}
                       {c.tier_bucket === "reserve" && <Badge tone="muted">B 级备用</Badge>}
-                      {c.review_status === "approved" && (
-                        <Badge tone="ok">{c.is_featured ? "★ 今日头条" : `✓ 已发布 #${c.issue_order ?? ""}`}</Badge>
+                      {isPublished && (
+                        <Badge tone="ok">{isFeatured ? "★ 今日头条" : `✓ 已发布${c.issue_order ? ` #${c.issue_order}` : ""}`}</Badge>
                       )}
-                      {c.review_status === "rejected" && <Badge tone="bad">✕ 已毙掉</Badge>}
+                      {isRejected && <Badge tone="bad">✕ 已毙掉</Badge>}
                       <span className="rounded bg-bg-sunk px-1.5 py-0.5 text-ink">
                         Final {Number(c.final_score ?? c.signal_score).toFixed(1)}
                       </span>
@@ -679,7 +1007,7 @@ export default function AdminFrontierPage() {
                     <div className="space-y-2">
                       <select
                         value={edit.topicId}
-                        onChange={(e) => patchEdit(c.id, c, { topicId: e.target.value })}
+                        onChange={(e) => handleTopicChange(c, e.target.value)}
                         className="block w-full rounded-control border border-line bg-bg px-2.5 py-1.5 text-[12.5px] text-ink"
                       >
                         {DEFAULT_TOPICS.map((t) => (
@@ -711,9 +1039,9 @@ export default function AdminFrontierPage() {
                     {isRejected && (
                       <div className="rounded-control border border-hot/30 bg-hot/5 p-2.5 space-y-1.5">
                         <div className="text-[11px] font-medium text-hot">驳回原因</div>
-                        {c.review_tags && c.review_tags.length > 0 && (
+                        {displayRejectTags.length > 0 && (
                           <div className="flex flex-wrap gap-1">
-                            {c.review_tags.map((tag) => (
+                            {displayRejectTags.map((tag) => (
                               <span
                                 key={tag}
                                 className="rounded-full border border-hot/40 bg-hot/10 px-2 py-0.5 text-[10.5px] font-medium text-hot"
@@ -723,12 +1051,12 @@ export default function AdminFrontierPage() {
                             ))}
                           </div>
                         )}
-                        {c.review_note && (
+                        {displayRejectNote && (
                           <p className="text-[11.5px] leading-snug text-ink-2 break-words">
-                            {c.review_note}
+                            {displayRejectNote}
                           </p>
                         )}
-                        {(!c.review_tags || c.review_tags.length === 0) && !c.review_note && (
+                        {displayRejectTags.length === 0 && !displayRejectNote && (
                           <p className="text-[11px] text-ink-4">未填写具体驳回备注</p>
                         )}
                       </div>
@@ -738,11 +1066,10 @@ export default function AdminFrontierPage() {
                       {c.tier_bucket === "reserve" && !c.draft_payload && !isPublished && !isRejected && (
                         <button
                           type="button"
-                          disabled={Boolean(pending)}
                           onClick={() => handleRescue(c)}
-                          className="w-full cursor-pointer rounded-control border border-accent bg-accent/10 px-3 py-1.5 text-[12px] font-medium text-accent hover:bg-accent/20 disabled:opacity-50"
+                          className="w-full cursor-pointer rounded-control border border-accent bg-accent/10 px-3 py-1.5 text-[12px] font-medium text-accent hover:bg-accent/20"
                         >
-                          捞回并生成精读
+                          {isRescuing ? "⏳ 排队精读中..." : "捞回并生成精读"}
                         </button>
                       )}
 
@@ -766,27 +1093,25 @@ export default function AdminFrontierPage() {
                         ) : (
                           <button
                             type="button"
-                            disabled={Boolean(pending)}
                             onClick={() => handleApprove(c, false)}
-                            className="flex-1 cursor-pointer rounded-control bg-ok px-2.5 py-1.5 text-[12px] font-medium text-white hover:opacity-90 disabled:opacity-50"
+                            className="flex-1 cursor-pointer rounded-control bg-ok px-2.5 py-1.5 text-[12px] font-medium text-white hover:opacity-90"
                           >
-                            {pending === `approve-${c.id}` ? "发布中..." : "通过发布"}
+                            通过发布
                           </button>
                         )}
                         <button
                           type="button"
-                          disabled={Boolean(pending) || isRejected}
+                          disabled={isRejected}
                           onClick={() => (isPublished ? handleFeature(c) : handleApprove(c, true))}
                           className="cursor-pointer rounded-control border border-accent px-2 py-1.5 text-[12px] font-medium text-accent hover:bg-accent/10 disabled:opacity-50"
                         >
-                          {c.is_featured ? "已头条" : "头条"}
+                          {isFeatured ? "已头条" : "头条"}
                         </button>
                         {!isRejected && !isPublished && (
                           <button
                             type="button"
-                            disabled={Boolean(pending)}
                             onClick={() => setRejectPopoverId(isRejectOpen ? null : c.id)}
-                            className="cursor-pointer rounded-control border border-hot/40 px-2 py-1.5 text-[12px] font-medium text-hot hover:bg-hot/10 disabled:opacity-50"
+                            className="cursor-pointer rounded-control border border-hot/40 px-2 py-1.5 text-[12px] font-medium text-hot hover:bg-hot/10"
                           >
                             毙掉
                           </button>
@@ -822,9 +1147,8 @@ export default function AdminFrontierPage() {
                           />
                           <button
                             type="button"
-                            disabled={Boolean(pending)}
                             onClick={() => handleReject(c)}
-                            className="w-full cursor-pointer rounded bg-hot px-2.5 py-1 text-[11.5px] font-medium text-white"
+                            className="w-full cursor-pointer rounded bg-hot px-2.5 py-1 text-[11.5px] font-medium text-white hover:opacity-90"
                           >
                             确认毙掉并录入样本
                           </button>

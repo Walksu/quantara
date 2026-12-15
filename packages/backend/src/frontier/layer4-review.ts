@@ -2,7 +2,7 @@ import { sql } from "../db.ts";
 import { invalidateFrontierCache } from "../site/frontier-stats.ts";
 import type { ExtractedSections } from "./arxiv-text.ts";
 import { mapWithConcurrency } from "./concurrency.ts";
-import { buildPaperSlug, getTopicMeta } from "./taxonomy.ts";
+import { buildPaperSlug, FRONTIER_READING_LISTS, getTopicMeta } from "./taxonomy.ts";
 import { verifyCandidateFactuality } from "./verify.ts";
 import { generateStructuredDraftForCandidate, type FrontierDraftPayloadV2 } from "./write.ts";
 
@@ -152,6 +152,32 @@ export async function approveCandidate(
     WHERE id = ${candidateId}
   `;
   if (!cand) return null;
+
+  // If a rescue job for this candidate is currently queued/running, wait briefly so we reuse its draft instead of duplicating LLM calls
+  if (!cand.draft_payload) {
+    try {
+      for (let i = 0; i < 45; i++) {
+        const [activeRescue] = await sql<{ id: number }[]>`
+          SELECT id FROM frontier_review_jobs
+          WHERE candidate_id = ${candidateId} AND action = 'rescue' AND status IN ('queued', 'running')
+          LIMIT 1
+        `;
+        if (!activeRescue) break;
+        await new Promise((r) => setTimeout(r, 1000));
+      }
+      const [reloaded] = await sql<typeof cand[]>`
+        SELECT id, arxiv_id, to_char(issue_date, 'YYYY-MM-DD') AS issue_date, title, authors, affiliations, primary_category,
+               published_at, arxiv_url, pdf_url, github_url, code_url, hf_model_url, project_url, first_page_image_url,
+               abstract, intro_text, extracted_sections, rubric_checks, fact_check_status, fact_check_notes,
+               topic_id, reading_list_ids, signal_score, final_score, signal_payload, draft_payload
+        FROM frontier_candidates
+        WHERE id = ${candidateId}
+      `;
+      if (reloaded) cand = reloaded;
+    } catch {
+      // Ignore if queue table isn't initialized in isolated contexts
+    }
+  }
 
   // If rescuing directly from Reserve without an AI briefing yet, generate it cleanly on the spot
   if (!cand.draft_payload) {
@@ -428,4 +454,59 @@ export async function setHeadlinePaper(candidateId: number) {
   await recomputeIssueState(paper.issue_date);
   invalidateFrontierCache();
   return { ok: true, paperId: paper.id };
+}
+
+const VALID_READING_LIST_IDS = new Set<string>(FRONTIER_READING_LISTS.map((r) => r.id));
+
+export async function updateCandidateLabels(
+  candidateId: number,
+  opts: { topicId?: string; readingListIds?: string[]; tags?: string[]; note?: string },
+) {
+  const [cand] = await sql<{ id: number; topic_id: string | null; reading_list_ids: string[] | null }[]>`
+    SELECT id, topic_id, reading_list_ids
+    FROM frontier_candidates
+    WHERE id = ${candidateId}
+  `;
+  if (!cand) return null;
+
+  const topicMeta = getTopicMeta(opts.topicId ?? cand.topic_id);
+  const rawLists = Array.isArray(opts.readingListIds) ? opts.readingListIds : (cand.reading_list_ids ?? []);
+  const readingLists = [...new Set(rawLists.filter((id) => VALID_READING_LIST_IDS.has(id)))];
+  const hasTags = Array.isArray(opts.tags);
+  const tags = hasTags ? opts.tags!.map((t) => t.trim()).filter(Boolean) : null;
+  const hasNote = opts.note !== undefined;
+  const note = opts.note?.trim() || null;
+
+  await sql`
+    UPDATE frontier_candidates
+    SET topic_id = ${topicMeta.id},
+        reading_list_ids = ${readingLists},
+        review_tags = CASE WHEN ${hasTags} THEN ${tags ?? []} ELSE review_tags END,
+        review_note = CASE WHEN ${hasNote} THEN ${note} ELSE review_note END,
+        updated_at = now()
+    WHERE id = ${candidateId}
+  `;
+
+  const updatedPapers = await sql<{ id: number }[]>`
+    UPDATE frontier_papers
+    SET topic_id = ${topicMeta.id},
+        topic_label_en = ${topicMeta.labelEn.toUpperCase()},
+        topic_label_zh = ${topicMeta.labelZh},
+        reading_list_ids = ${readingLists},
+        updated_at = now()
+    WHERE candidate_id = ${candidateId}
+    RETURNING id
+  `;
+
+  if (updatedPapers.length > 0) {
+    invalidateFrontierCache();
+  }
+
+  return {
+    ok: true,
+    candidateId,
+    topicId: topicMeta.id,
+    readingListIds: readingLists,
+    updatedPublishedPaper: updatedPapers.length > 0,
+  };
 }

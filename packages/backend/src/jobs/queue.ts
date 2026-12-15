@@ -26,6 +26,9 @@ export const QUEUES = {
 
   agentFactCheck: "agent.fact-check",
   deconstructInterview: "interviews.deconstruct",
+
+  frontierReview: "frontier.review",
+  frontierRescue: "frontier.rescue",
 } as const;
 
 type QueueOptions = NonNullable<Parameters<PgBoss["createQueue"]>[1]>;
@@ -50,6 +53,9 @@ export const QUEUE_OPTIONS: Record<string, QueueOptions> = {
 
   [QUEUES.agentFactCheck]: { policy: "short", retryLimit: 2, retryDelay: 60, retryBackoff: true, expireInSeconds: 600 },
   [QUEUES.deconstructInterview]: { policy: "short", retryLimit: 2, retryDelay: 60, retryBackoff: true, expireInSeconds: 900 },
+
+  [QUEUES.frontierReview]: { policy: "short", retryLimit: 0, expireInSeconds: 600 },
+  [QUEUES.frontierRescue]: { policy: "short", retryLimit: 0, expireInSeconds: 600 },
 };
 
 const ensured = new Set<string>();

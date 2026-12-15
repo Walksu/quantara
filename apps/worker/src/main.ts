@@ -10,6 +10,7 @@ import { registerNotifyJobs } from "@aihot/backend/jobs/notify";
 import { registerPublicationJobs } from "@aihot/backend/jobs/publication";
 import { registerInterviewJobs } from "@aihot/backend/jobs/interviews";
 import { registerAudioJobs } from "@aihot/backend/jobs/audio";
+import { registerFrontierJobs } from "@aihot/backend/jobs/frontier";
 import { registerSchedules } from "./schedules.ts";
 import { ensureContentTargets } from "@aihot/backend/notify/deliver";
 import { startHeartbeat } from "@aihot/backend/operations/heartbeat";
@@ -31,6 +32,7 @@ await registerEventJobs(boss);
 await registerNotifyJobs(boss);
 await registerPublicationJobs(boss);
 await registerAudioJobs(boss);
+await registerFrontierJobs(boss);
 await registerSchedules(boss);
 // A new site has no leaderboard until the first scheduled round: compute one now.
 if (FEATURES.leaderboard) {
