@@ -1,5 +1,5 @@
 import { sql } from "../db.ts";
-import { detectFlagshipModelLab, detectLabTier, inferPreliminaryTopic, TOPIC_QUOTAS } from "./taxonomy.ts";
+import { detectFlagshipModelLab, detectLabTier, FRONTIER_TOPICS, inferPreliminaryTopic, TOPIC_QUOTAS } from "./taxonomy.ts";
 import { loadExcludedArxivIds } from "./recall-sources.ts";
 
 // Non-core vertical domain keywords to drop deterministically (0 LLM cost)
@@ -164,6 +164,8 @@ export interface Stage2Selectable {
   isRo: boolean;
 }
 
+export const DEFAULT_STAGE2_TOP_LIMIT = FRONTIER_TOPICS.length * 8;
+
 /**
  * Two-pass Stage 2 selection:
  * Pass 1 preserves independent per-topic bucket quotas (`stage2Max`).
@@ -172,7 +174,7 @@ export interface Stage2Selectable {
  */
 export function selectStage2TopCut<T extends Stage2Selectable>(
   eligible: T[],
-  topLimit = 80,
+  topLimit = DEFAULT_STAGE2_TOP_LIMIT,
   opts: { overflowMinSignal?: number; overflowPerTopicCap?: number } = {},
 ): { topSelected: T[]; cvCappedCount: number } {
   const overflowMinSignal = opts.overflowMinSignal ?? 25;
@@ -231,9 +233,9 @@ export function selectStage2TopCut<T extends Stage2Selectable>(
 }
 
 /**
- * Stage 2 (Layer 2): Deterministic Negative Rules + Co-Occurrence Scoring + 10-Topic Independent Bucket Cutoff (0 LLM cost).
+ * Stage 2 (Layer 2): Deterministic Negative Rules + Co-Occurrence Scoring + 11-Topic Independent Bucket Cutoff (0 LLM cost).
  */
-export async function runLayer2Filter(issueDate: string, topLimit = 80): Promise<Layer2Result> {
+export async function runLayer2Filter(issueDate: string, topLimit = DEFAULT_STAGE2_TOP_LIMIT): Promise<Layer2Result> {
   const [rows, excludedIds] = await Promise.all([
     sql<{
       id: number;

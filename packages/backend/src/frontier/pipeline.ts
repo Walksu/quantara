@@ -1,7 +1,7 @@
 import { beijingDate } from "@aihot/contracts/time";
 import { sql } from "../db.ts";
 import { runLayer1Recall, runLayer1XRadarOnly, type Layer1Result } from "./layer1-recall.ts";
-import { runLayer2Filter, type Layer2Result } from "./layer2-filter.ts";
+import { DEFAULT_STAGE2_TOP_LIMIT, runLayer2Filter, type Layer2Result } from "./layer2-filter.ts";
 import { runStage3And4, type Stage3And4Result } from "./judge.ts";
 import { generateStructuredDraftForCandidate } from "./write.ts";
 import { verifyCandidateFactuality } from "./verify.ts";
@@ -26,7 +26,7 @@ export interface FrontierPipelineResult {
  */
 export async function runFrontierPipeline(opts: { issueDate?: string; topLimit?: number; skipLlm?: boolean } = {}): Promise<FrontierPipelineResult> {
   const issueDate = opts.issueDate || beijingDate(Date.now());
-  const topLimit = opts.topLimit ?? 80;
+  const topLimit = opts.topLimit ?? DEFAULT_STAGE2_TOP_LIMIT;
 
   const stage1 = await runLayer1Recall(issueDate);
   const stage2 = await runLayer2Filter(issueDate, topLimit);
@@ -101,7 +101,7 @@ export async function runFrontierPipeline(opts: { issueDate?: string; topLimit?:
 export async function runFrontierXRadarJob(opts: { issueDate?: string } = {}) {
   const issueDate = opts.issueDate || beijingDate(Date.now());
   const xRadar = await runLayer1XRadarOnly(issueDate);
-  const layer2 = await runLayer2Filter(issueDate, 80);
+  const layer2 = await runLayer2Filter(issueDate, DEFAULT_STAGE2_TOP_LIMIT);
   return { issueDate, xRadar, layer2TopCut: layer2.topCutCount };
 }
 

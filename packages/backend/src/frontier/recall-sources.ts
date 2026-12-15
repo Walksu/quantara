@@ -312,7 +312,7 @@ const NICHE_ARXIV_TRACKS: ArxivTrackSpec[] = [
   },
   {
     topicId: "world-models",
-    terms: '(ti:"jepa" OR abs:"jepa" OR ti:"joint-embedding predictive" OR abs:"joint-embedding predictive" OR ti:"world model" OR abs:"world model" OR abs:"predictive world")',
+    terms: '(ti:"jepa" OR abs:"jepa" OR ti:"joint-embedding predictive" OR abs:"joint-embedding predictive" OR ti:"world model" OR abs:"world model" OR ti:"world modeling" OR abs:"world modeling" OR abs:"predictive world")',
   },
 ];
 

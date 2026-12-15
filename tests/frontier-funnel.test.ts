@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   computeSignalScore,
+  DEFAULT_STAGE2_TOP_LIMIT,
   evaluateDeterministicRule,
   isPureVisionDemoCandidate,
   selectStage2TopCut,
@@ -12,6 +13,7 @@ import {
   computeTrackBonus,
   detectFastTrack,
   normalizeReadingListIds,
+  normalizeTopicId,
 } from "../packages/backend/src/frontier/judge.ts";
 import { validatePaperSummary } from "../packages/backend/src/frontier/write-guard.ts";
 import { isEligibleL1Candidate } from "../packages/backend/src/frontier/layer1-recall.ts";
@@ -649,4 +651,10 @@ test("preliminary routing redirects distillation/LoRA to training and memory ben
     isPureVisionDemoCandidate("I-JEPA: Learning Visual Representations with Joint-Embedding Predictive Architecture", "cs.CV"),
     false,
   );
+  assert.equal(normalizeTopicId("world models"), "world-models");
+  assert.equal(normalizeTopicId("World Model"), "world-models");
+  assert.equal(normalizeTopicId("JEPA"), "world-models");
+  assert.equal(normalizeTopicId("world modeling"), "world-models");
+  assert.equal(normalizeTopicId("Reinforcement Learning"), "reinforcement-learning");
+  assert.equal(DEFAULT_STAGE2_TOP_LIMIT, FRONTIER_TOPICS.length * 8);
 });

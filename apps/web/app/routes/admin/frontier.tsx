@@ -189,7 +189,7 @@ export default function AdminFrontierPage() {
     await run(
       "POST",
       "/api/admin/frontier/run",
-      { issueDate: data.activeDate, topLimit: 80 },
+      { issueDate: data.activeDate, topLimit: DEFAULT_TOPICS.length * 8 },
       { success: `已完成 ${data.activeDate} v2.0 全部 5 阶段抓取、Checklist 核验与精读生成！`, label: "frontier-run" },
     );
   };
@@ -337,7 +337,7 @@ export default function AdminFrontierPage() {
       actions={actions}
     >
       <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Stat label="Stage 1 召回 / L2 分桶初筛" value={`${data.counts.total_l1} → ${data.counts.top20_l2}`} hint={`日期 ${data.activeDate}（10 类各 ≤ 8）`} />
+        <Stat label="Stage 1 召回 / L2 分桶初筛" value={`${data.counts.total_l1} → ${data.counts.top20_l2}`} hint={`日期 ${data.activeDate}（${DEFAULT_TOPICS.length} 类各 ≤ 8）`} />
         <Stat label="S 级直通 · Fast-Track" value={data.counts.fast_track_s} tone="ok" hint="硬共识直通，LLM 无权淘汰" />
         <Stat label="A 级候选 · B 级备用" value={`${data.counts.shortlist_a} · ${data.counts.reserve_b}`} hint="不硬删，随时从 B 级捞回" />
         <Stat

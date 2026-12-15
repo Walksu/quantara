@@ -72,10 +72,17 @@ export function computeTrackBonus(topicId: string, readingListIds: string[]): nu
 
 export function normalizeTopicId(raw: string): string {
   const clean = raw.trim().toLowerCase();
+  if (!clean) return "agents";
   const exact = FRONTIER_TOPICS.find(
     (t) => t.id === clean || t.labelEn.toLowerCase() === clean,
   );
   if (exact) return exact.id;
+  if (/\b(world[\s-]?model(?:s|ing)?|jepa|joint[\s-]?embedding\s+predictive)\b/.test(clean)) {
+    return "world-models";
+  }
+  if (/\breinforcement[\s-]+learning\b/.test(clean)) {
+    return "reinforcement-learning";
+  }
   const fuzzy = FRONTIER_TOPICS.find(
     (t) => clean.includes(t.id) || clean.includes(t.labelEn.toLowerCase()),
   );
