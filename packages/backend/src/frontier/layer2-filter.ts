@@ -29,7 +29,7 @@ const NARROW_NOISE_PATTERNS: Array<{ label: string; re: RegExp }> = [
 ];
 
 const SURVEY_TITLE_RE = /\b(a\s+survey|comprehensive\s+survey|systematic\s+review|literature\s+review|state\s+of\s+the\s+art\s+survey|survey\s+on|survey\s+of)\b/i;
-const CORE_AI_OVERRIDE_RE = /\b(llm|large\s+language\s+model|coding\s+agent|browser\s+agent|gui\s+agent|reward\s+hacking|world\s+model)\b/i;
+const CORE_AI_OVERRIDE_RE = /\b(llm|large\s+language\s+model|coding\s+agent|browser\s+agent|gui\s+agent|reward\s+hacking|world\s+model(?:s)?|jepa|i-jepa|v-jepa|vl-jepa|mc-jepa|lejepa|joint[-\s]?embedding\s+predictive)\b/i;
 
 export interface SignalInput {
   sourceTags: string[];

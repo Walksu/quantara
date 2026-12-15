@@ -141,4 +141,5 @@ export const DEFAULT_TOPICS: TopicItem[] = [
   { index: "08", id: "code", labelEn: "Code", labelZh: "代码智能", count: 0 },
   { index: "09", id: "efficiency", labelEn: "Efficiency", labelZh: "高效推理", count: 0 },
   { index: "10", id: "multimodal", labelEn: "Multimodal", labelZh: "多模态", count: 0 },
+  { index: "11", id: "world-models", labelEn: "World Models & JEPA", labelZh: "世界模型与 JEPA", count: 0 },
 ];

@@ -308,7 +308,11 @@ const NICHE_ARXIV_TRACKS: ArxivTrackSpec[] = [
   },
   {
     topicId: "multimodal",
-    terms: '(ti:"vision-language-action" OR abs:"vla" OR ti:"world model" OR ti:"multimodal")',
+    terms: '(ti:"vision-language-action" OR abs:"vla" OR ti:"multimodal" OR ti:"vision-language")',
+  },
+  {
+    topicId: "world-models",
+    terms: '(ti:"jepa" OR abs:"jepa" OR ti:"joint-embedding predictive" OR abs:"joint-embedding predictive" OR ti:"world model" OR abs:"world model" OR abs:"predictive world")',
   },
 ];
 

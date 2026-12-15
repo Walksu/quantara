@@ -31,6 +31,7 @@ export const FRONTIER_TOPICS: FrontierTopicMeta[] = [
   { index: "08", id: "code", labelEn: "Code", labelZh: "代码智能", description: "SWE agents, repository-level code generation, program synthesis, formal verification, debugging." },
   { index: "09", id: "efficiency", labelEn: "Efficiency", labelZh: "高效推理", description: "Speculative decoding, quantization, sparse attention, MoE routing, kernel/systems optimization." },
   { index: "10", id: "multimodal", labelEn: "Multimodal", labelZh: "多模态", description: "Vision-language-action (VLA), video/audio generation & understanding, native multimodal models." },
+  { index: "11", id: "world-models", labelEn: "World Models & JEPA", labelZh: "世界模型与 JEPA", description: "JEPA (Joint-Embedding Predictive Architecture: I-JEPA, V-JEPA, VL-JEPA), latent world models, predictive state representations, physics simulation." },
 ];
 
 export const FRONTIER_TOPIC_MAP = new Map<string, FrontierTopicMeta>(
@@ -131,6 +132,7 @@ export const TOPIC_QUOTAS: Record<string, TopicQuotaConfig> = {
   "code":                   { stage2Max: 8, shortlistMax: 5 },
   "efficiency":             { stage2Max: 8, shortlistMax: 5 },
   "multimodal":             { stage2Max: 8, shortlistMax: 5 },
+  "world-models":           { stage2Max: 8, shortlistMax: 5 },
 };
 
 const TIER1_LAB_MATCHERS: Array<{ label: string; pattern: RegExp }> = [
@@ -240,11 +242,19 @@ const PRELIM_TOPIC_RULES: Array<{ topicId: string; patterns: RegExp[]; priority:
     ],
   },
   {
+    topicId: "world-models",
+    priority: 7,
+    patterns: [
+      /\b(jepa|i[\s-]?jepa|v[\s-]?jepa|mc[\s-]?jepa|vl[\s-]?jepa|lejepa|joint[\s-]?embedding\s+predictive)\b/i,
+      /\b(world[\s-]?model(?:s|ing)?|predictive\s+world|latent\s+dynamics\s+model|interactive\s+world\s+generation)\b/i,
+    ],
+  },
+  {
     topicId: "multimodal",
     priority: 3,
     patterns: [
       /\b(vision[\s-]?language[\s-]?action|\bvla\b|multimodal|vision[\s-]?language|\bvlm\b|omni[\s-]?modal|audio[\s-]?visual)\b/i,
-      /\b(video\s+(?:generat|understand)|text[\s-]?to[\s-]?(?:image|video)|world\s+model|diffusion\s+transformer|embodied\s+vision)\b/i,
+      /\b(video\s+(?:generat|understand)|text[\s-]?to[\s-]?(?:image|video)|diffusion\s+transformer|embodied\s+vision)\b/i,
     ],
   },
   {
@@ -639,12 +649,12 @@ export const CURATED_SCHOLAR_SEED: ScholarSeed[] = [
   s("UnslothAI", "Unsloth", "Unsloth AI", "lab", "A", "efficiency", "x-frontier-09-efficiency", "hacker-papers"),
   s("bojie_li", "Bojie Li (李博杰)", "AI Systems Researcher", "researcher", "A", "efficiency", "x-frontier-09-efficiency", "hacker-papers"),
 
-  // [10] Multimodal (13)
+  // [10-11] Multimodal & World Models / JEPA (13)
   s("sainingxie", "谢赛宁 (Saining Xie)", "NYU", "researcher", "S", "multimodal", "x-frontier-10-multimodal"),
-  s("drfeifei", "Fei-Fei Li (李飞飞)", "Stanford / World Labs", "researcher", "S", "multimodal", "x-frontier-10-multimodal"),
-  s("theworldlabs", "World Labs", "World Labs", "lab", "A", "multimodal", "x-frontier-10-multimodal"),
-  s("ylecun", "Yann LeCun", "NYU / AMI Labs", "researcher", "S", "multimodal", "x-frontier-10-multimodal"),
-  s("DrJimFan", "Jim Fan", "NVIDIA GEAR", "researcher", "S", "multimodal", "x-frontier-10-multimodal"),
+  s("drfeifei", "Fei-Fei Li (李飞飞)", "Stanford / World Labs", "researcher", "S", "world-models", "x-frontier-10-multimodal"),
+  s("theworldlabs", "World Labs", "World Labs", "lab", "A", "world-models", "x-frontier-10-multimodal"),
+  s("ylecun", "Yann LeCun", "NYU / AMI Labs", "researcher", "S", "world-models", "x-frontier-10-multimodal"),
+  s("DrJimFan", "Jim Fan", "NVIDIA GEAR", "researcher", "S", "world-models", "x-frontier-10-multimodal"),
   s("chelseabfinn", "Chelsea Finn", "Stanford / Physical Intelligence", "researcher", "S", "multimodal", "x-frontier-10-multimodal"),
   s("physical_int", "Physical Intelligence (π)", "Physical Intelligence", "lab", "S", "multimodal", "x-frontier-10-multimodal"),
   s("giffmana", "Lucas Beyer", "OpenAI / ex-Google DeepMind", "researcher", "S", "multimodal", "x-frontier-10-multimodal"),

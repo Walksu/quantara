@@ -295,8 +295,8 @@ test("sanitizeFactCheckResult drops leaked template placeholders and resets to p
   assert.equal(realError.issues.length, 1);
 });
 
-test("TOPIC_QUOTAS enforces >= 5 shortlist papers and buffer >= shortlist across all 10 tracks", () => {
-  assert.equal(FRONTIER_TOPICS.length, 10);
+test("TOPIC_QUOTAS enforces >= 5 shortlist papers and buffer >= shortlist across all 11 tracks", () => {
+  assert.equal(FRONTIER_TOPICS.length, 11);
   for (const topic of FRONTIER_TOPICS) {
     const quota = TOPIC_QUOTAS[topic.id];
     assert.ok(quota, `missing quota for ${topic.id}`);
@@ -640,5 +640,13 @@ test("preliminary routing redirects distillation/LoRA to training and memory ben
   assert.equal(
     inferPreliminaryTopic({ title: "DejaVuBench: Evaluating Long-Horizon Experience Memory in Agents", primaryCategory: "cs.CL" }),
     "memory",
+  );
+  assert.equal(
+    inferPreliminaryTopic({ title: "V-JEPA 2: Joint-Embedding Predictive Architectures for World Modeling", primaryCategory: "cs.CV" }),
+    "world-models",
+  );
+  assert.equal(
+    isPureVisionDemoCandidate("I-JEPA: Learning Visual Representations with Joint-Embedding Predictive Architecture", "cs.CV"),
+    false,
   );
 });
